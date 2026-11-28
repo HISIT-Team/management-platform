@@ -1,78 +1,32 @@
 import { BUDGET_ENABLED } from './features';
 
-/* ═══════════════════════════════════════════════════════════════════
-   Navigation of the app shell (sidebar on desktop, drawer + bottom bar
-   on phones). Who sees an entry:
-     - Owner and Super Admin: everything;
-     - the other roles: the entries whose `perm` their role has in
-       Gestione Backend → Permessi ruoli (migration 0017);
-     - before 0017 is run (no permissions available): the `roles` list,
-       admin seeing everything except Owner/Super-Admin-only entries.
-   Hiding a link is only cosmetic: pages and data stay protected by
-   AuthGuard and by RLS in the database.
-   ═══════════════════════════════════════════════════════════════════ */
-
 export type NavIcon =
-  | 'dashboard'
-  | 'it'
-  | 'box'
-  | 'briefcase'
-  | 'history'
-  | 'registry'
-  | 'wallet'
-  | 'tasks'
-  | 'people'
-  | 'userPlus'
-  | 'userMinus'
-  | 'house'
-  | 'file'
-  | 'usersCog'
-  | 'clock'
-  | 'shield'
-  | 'sliders'
-  | 'cart'
-  | 'plug'
-  | 'draft'
-  | 'user'
-  | 'external';
+  | 'dashboard' | 'it' | 'box' | 'briefcase' | 'history' | 'registry'
+  | 'wallet' | 'tasks' | 'people' | 'userPlus' | 'userMinus' | 'house'
+  | 'file' | 'usersCog' | 'clock' | 'shield' | 'sliders' | 'cart'
+  | 'plug' | 'draft' | 'user' | 'external';
 
 export interface NavItem {
   label: string;
   href: string;
   icon: NavIcon;
   roles: string[];
-  /** Permission key (src/lib/permissions.ts); none = decided by `roles`. */
   perm?: string;
-  /** Company the entry belongs to (none = every company: dashboard, admin). */
   company?: 'venezia' | 'vicenza' | 'rosa';
   external?: boolean;
-  /** Extra paths that count as "inside" this entry (for the active state). */
   match?: string[];
   children?: NavItem[];
 }
-
-export interface NavGroup {
-  title?: string;
-  items: NavItem[];
-}
-
+export interface NavGroup { title?: string; items: NavItem[]; }
 const ALL = ['owner', 'superadmin', 'controller', 'admin', 'it', 'hr', 'parent', 'teachers.hvi', 'teachers.hro'];
 
 export const NAV: NavGroup[] = [
-  {
-    items: [{ label: 'Dashboard', href: '/', icon: 'dashboard', roles: ALL }],
-  },
+  { items: [{ label: 'Dashboard', href: '/', icon: 'dashboard', roles: ALL }] },
   {
     title: 'Sezioni',
     items: [
       {
-        label: 'IT',
-        href: '/it',
-        icon: 'it',
-        roles: ['it', 'admin'],
-        perm: 'it',
-        company: 'venezia',
-        match: ['/qr'],
+        label: 'IT', href: '/it', icon: 'it', roles: ['it', 'admin'], perm: 'it', company: 'venezia', match: ['/qr'],
         children: [
           { label: 'Dispositivi studenti', href: '/student-checkinout-hub', icon: 'box', roles: ['it', 'admin'], perm: 'it.checkin_student', match: ['/modulo-student'] },
           { label: 'Dispositivi dipendenti', href: '/employee-checkinout-hub', icon: 'briefcase', roles: ['it', 'admin'], perm: 'it.checkin_employee', match: ['/modulo-employee'] },
@@ -85,20 +39,20 @@ export const NAV: NavGroup[] = [
         ],
       },
       {
-        label: 'HR',
-        href: '/hr',
-        icon: 'people',
-        roles: ['hr', 'admin'],
-        perm: 'hr',
-        company: 'venezia',
-        match: ['/employee-management-hub'],
+        label: 'HR', href: '/hr', icon: 'people', roles: ['hr', 'admin'], perm: 'hr', company: 'venezia', match: ['/employee-management-hub'],
         children: [
           { label: 'Onboarding', href: '/onboarding', icon: 'userPlus', roles: ['hr', 'admin'], perm: 'hr.onboarding' },
           { label: 'Offboarding', href: '/employee-management', icon: 'userMinus', roles: ['hr', 'admin'], perm: 'hr.offboarding' },
           { label: 'Registri', href: '/hr-registry-hub', icon: 'registry', roles: ['hr', 'admin'], perm: 'hr.registries' },
         ],
       },
-      ...(BUDGET_ENABLED ? [{ label: 'Budget', href: '/budget', icon: 'wallet' as const, roles: ALL, children: [{ label: 'Overview', href: '/budget/overview', icon: 'wallet' as const, roles: ['owner','superadmin','controller'] }] }] : []),
+      ...(BUDGET_ENABLED ? [{
+        label: 'Budget', href: '/budget', icon: 'wallet' as const, roles: ALL,
+        children: [
+          { label: 'Overview', href: '/budget/overview', icon: 'wallet' as const, roles: ['owner', 'superadmin', 'controller'] },
+          { label: 'Import', href: '/budget/import', icon: 'file' as const, roles: ['owner', 'superadmin', 'controller'] },
+        ],
+      }] : []),
     ],
   },
   {
@@ -112,57 +66,36 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-/** What the signed-in user may open: roles + permissions of the role
-    (null = permissions not available yet → role lists decide). */
-export interface Access {
-  roles: string[];
-  perms: string[] | null;
-}
-
-/** Owner and Super Admin see everything. */
+export interface Access { roles: string[]; perms: string[] | null; }
 export const isTop = (roles: string[]) => roles.includes('owner') || roles.includes('superadmin');
-
-/** Budget Management (all schools) and Task Manager: only Owner, Super Admin
-    and Admin, whatever "Permessi ruoli" says (migration 0022, enforced in
-    the database too). */
 export const ADMIN_ONLY_PERMS = ['it.budget', 'vi.budget', 'ro.budget', 'it.tasks'];
-
-/** Role-list rule (before migration 0017, and for Owner/Super-Admin-only entries). */
 export function canSee(mine: string[], allowed: string[]): boolean {
   if (isTop(mine)) return true;
-  const superOnly = allowed.length > 0 && allowed.every((r) => r === 'superadmin' || r === 'owner');
+  const superOnly = allowed.length > 0 && allowed.every((role) => role === 'superadmin' || role === 'owner');
   if (mine.includes('admin') && !superOnly) return true;
-  return mine.some((r) => allowed.includes(r));
+  return mine.some((role) => allowed.includes(role));
 }
-
-/** Can `a` open something guarded by `perm` (falling back to `roles`)? */
-export function allows(a: Access, perm: string | undefined, roles: string[]): boolean {
-  if (isTop(a.roles)) return true;
-  if (perm && ADMIN_ONLY_PERMS.includes(perm)) return a.roles.includes('admin');
-  if (perm && a.perms) return a.perms.includes(perm);
-  return canSee(a.roles, roles);
+export function allows(access: Access, perm: string | undefined, roles: string[]): boolean {
+  if (isTop(access.roles)) return true;
+  if (perm && ADMIN_ONLY_PERMS.includes(perm)) return access.roles.includes('admin');
+  if (perm && access.perms) return access.perms.includes(perm);
+  return canSee(access.roles, roles);
 }
-
-/** The navigation trimmed to what this user can open (empty groups removed). */
-export function navFor(a: Access, company?: string | null): NavGroup[] {
-  return NAV.map((g) => ({
-    ...g,
-    items: g.items
-      .filter((i) => !company || !i.company || i.company === company)
-      .map((i) => ({ ...i, children: i.children?.filter((c) => allows(a, c.perm, c.roles)) }))
-      .filter((i) => allows(a, i.perm, i.roles) || (i.children?.length ?? 0) > 0),
-  })).filter((g) => g.items.length);
+export function navFor(access: Access, company?: string | null): NavGroup[] {
+  return NAV.map((group) => ({
+    ...group,
+    items: group.items
+      .filter((item) => !company || !item.company || item.company === company)
+      .map((item) => ({ ...item, children: item.children?.filter((child) => allows(access, child.perm, child.roles)) }))
+      .filter((item) => allows(access, item.perm, item.roles) || (item.children?.length ?? 0) > 0),
+  })).filter((group) => group.items.length);
 }
-
-/** Is `pathname` this entry (or one of its sub-pages)? */
 export function isActive(item: NavItem, pathname: string): boolean {
   const clean = pathname.replace(/\/+$/, '') || '/';
   const paths = [item.href, ...(item.match ?? [])];
   if (item.href === '/') return clean === '/';
-  return paths.some((p) => clean === p || clean.startsWith(p + '/'));
+  return paths.some((path) => clean === path || clean.startsWith(path + '/'));
 }
-
-/** Entry or any of its children active. */
 export function isSectionActive(item: NavItem, pathname: string): boolean {
-  return isActive(item, pathname) || !!item.children?.some((c) => isActive(c, pathname));
+  return isActive(item, pathname) || Boolean(item.children?.some((child) => isActive(child, pathname)));
 }
