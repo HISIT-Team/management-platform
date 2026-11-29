@@ -721,7 +721,12 @@ function openNewLine() {
                               <span className="tag tag--orphan">{e.budget_code}</span>
                             )}
                           </td>
-                          <td className="col-amount">− {formatEUR(e.amount)}</td>
+                          <td className={'col-amount ' + (e.amount < 0 ? 'refund' : 'expense')}>
+  {e.amount < 0
+    ? `+ ${formatEUR(Math.abs(e.amount))}`
+    : `− ${formatEUR(e.amount)}`}
+</td>
+
                           <td className="col-actions">
                             {canEdit ? <button
                               className="icon-btn"
@@ -1207,6 +1212,15 @@ function openNewLine() {
   .budget-page .adj-row .neg { color: #A32D2D; font-weight: 700; }
   .budget-page .adj-row small { color: var(--b-muted); text-align: right; }
   .budget-page .adj-remove { margin-right: auto; color: #A32D2D; }
+  .budget-page .col-amount.expense {
+  color: #A32D2D;
+  font-weight: 700;
+}
+
+.budget-page .col-amount.refund {
+  color: #1F7A55;
+  font-weight: 700;
+}
 
   .budget-page .field-help {
     display: block;
