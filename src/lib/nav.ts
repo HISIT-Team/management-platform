@@ -50,6 +50,7 @@ export const NAV: NavGroup[] = [
         children: [
           { label: 'Overview', href: '/budget/overview', icon: 'wallet' as const, roles: ['owner', 'superadmin', 'controller'] },
           { label: 'Import', href: '/budget/import', icon: 'file' as const, roles: ['owner', 'superadmin', 'controller'] },
+          { label: 'Suppliers', href: '/budget/suppliers', icon: 'briefcase' as const, roles: ['owner', 'superadmin', 'controller'] },
         ],
       }] : []),
     ],
