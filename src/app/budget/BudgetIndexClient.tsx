@@ -31,9 +31,14 @@ function Inner() {
   const [canEdit, setCanEdit] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const loadBudgets = async (scope = lifecycle) => {
-    try { setBudgets(await listManagedBudgets(scope)); } catch (error) { showToast((error as Error).message, true); }
-  };
+const loadBudgets = async (scope = lifecycle) => {
+  try {
+    const rows = await listManagedBudgets(scope);
+    setBudgets(rows.filter((budget) => !budget.legacy_it));
+  } catch (error) {
+    showToast((error as Error).message, true);
+  }
+};
   const loadAccess = async (budgetId: string) => {
     const { data, error } = await getSupabase().rpc('budget_access_list', { p_budget: budgetId });
     if (error) throw error;
@@ -41,7 +46,9 @@ function Inner() {
   };
 
   useEffect(() => {
-    listManagedBudgets(lifecycle).then(setBudgets).catch((error: Error) => showToast(error.message, true));
+  listManagedBudgets(lifecycle)
+    .then((rows) => setBudgets(rows.filter((budget) => !budget.legacy_it)))
+    .catch((error: Error) => showToast(error.message, true));
     if (!canAdmin) return;
     getSupabase().rpc('budget_admin_users').then(({ data, error }) => {
       if (error) return showToast(error.message, true);
