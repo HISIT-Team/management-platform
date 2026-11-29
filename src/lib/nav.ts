@@ -34,7 +34,6 @@ export const NAV: NavGroup[] = [
           { label: 'Storico assegnazioni', href: '/device-history', icon: 'history', roles: ['it', 'admin'], perm: 'it.history' },
           { label: 'Accessori smarriti', href: '/lost-accessories', icon: 'plug', roles: ['it', 'admin'], perm: 'it.lost_accessories' },
           { label: 'Registri risposte', href: '/it-registries-hub', icon: 'registry', roles: ['it', 'admin'], perm: 'it.registries' },
-          ...(BUDGET_ENABLED ? [{ label: 'Budget IT', href: '/budget-management/venezia', icon: 'wallet' as const, roles: ['admin'], perm: 'it.budget' }] : []),
           { label: 'Task Manager', href: '/task-manager', icon: 'tasks', roles: ['admin'], perm: 'it.tasks' },
         ],
       },
