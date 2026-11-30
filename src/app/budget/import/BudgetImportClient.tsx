@@ -47,6 +47,18 @@ type BudgetLineRow = {
   name: string;
 };
 
+type SupplierRow = {
+  id: string;
+  name: string;
+  source: 'manual' | 'wethod';
+};
+
+type SupplierLinkRow = {
+  supplier_id: string;
+  school: PhysicalSchool;
+  wethod_supplier_id: string;
+};
+
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SCHOOL_META: Record<PhysicalSchool, { name: string; color: string; soft: string }> = {
   venezia: { name: 'H-IS Venezia', color: '#8B1A2B', soft: '#F9EFF0' },
@@ -93,6 +105,29 @@ function splitIntoChunks<T>(rows: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let index = 0; index < rows.length; index += size) chunks.push(rows.slice(index, index + size));
   return chunks;
+}
+
+function normaliseSupplierName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function supplierReferenceKey(
+  supplierId: string,
+  supplierName: string,
+): string {
+  const cleanId = supplierId.trim();
+
+  if (cleanId) {
+    return `id:${cleanId}`;
+  }
+
+  return `name:${normaliseSupplierName(supplierName)}`;
 }
 
 async function parseFile(file: File): Promise<{ rows: ParsedOrder[]; skipped: number; duplicates: number }> {
@@ -251,31 +286,361 @@ function Inner() {
   }
 
   async function runImport() {
-    if (!school || !matches.length) return;
-    const importable = matches.filter((row) => row.matched && row.budgetSchoolCode);
-    if (!importable.length) return showToast('Non ci sono ordini associabili da importare.', true);
-    setBusy(true);
-    try {
-      const user = await getCurrentUser();
-      let displayName = user?.email ?? 'Import Wethod';
-      if (user) {
-        try { displayName = profileName(await loadProfile(user.id), user.email ?? 'Import Wethod'); }
-        catch { /* email fallback */ }
+  if (!school || !matches.length) return;
+
+  const importable = matches.filter(
+    (row) => row.matched && row.budgetSchoolCode,
+  );
+
+  if (!importable.length) {
+    return showToast(
+      'Non ci sono ordini associabili da importare.',
+      true,
+    );
+  }
+
+  setBusy(true);
+
+  try {
+    const sb = getSupabase();
+
+    const user = await getCurrentUser();
+    let displayName = user?.email ?? 'Import Wethod';
+
+    if (user) {
+      try {
+        displayName = profileName(
+          await loadProfile(user.id),
+          user.email ?? 'Import Wethod',
+        );
+      } catch {
+        // Email fallback
       }
-      const now = new Date().toISOString();
-      for (const chunk of splitIntoChunks(importable, 300)) {
-        const payload = chunk.map((row) => ({
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * 1. Carica Supplier Registry e collegamenti Wethod esistenti
+     * ----------------------------------------------------------
+     */
+
+    const supplierIdsInFile = [
+      ...new Set(
+        importable
+          .map((row) => row.supplierId.trim())
+          .filter(Boolean),
+      ),
+    ];
+
+    const [
+      supplierResult,
+      supplierLinksResult,
+    ] = await Promise.all([
+      sb
+        .from('budget_suppliers')
+        .select('id,name,source')
+        .order('name'),
+
+      supplierIdsInFile.length
+        ? sb
+            .from('budget_supplier_wethod_links')
+            .select('supplier_id,school,wethod_supplier_id')
+            .eq('school', school)
+            .in('wethod_supplier_id', supplierIdsInFile)
+        : Promise.resolve({
+            data: [] as SupplierLinkRow[],
+            error: null,
+          }),
+    ]);
+
+    if (supplierResult.error) {
+      throw supplierResult.error;
+    }
+
+    if (supplierLinksResult.error) {
+      throw supplierLinksResult.error;
+    }
+
+    const suppliers = (
+      supplierResult.data ?? []
+    ) as SupplierRow[];
+
+    const supplierLinks = (
+      supplierLinksResult.data ?? []
+    ) as SupplierLinkRow[];
+
+    /*
+     * Mappa:
+     *
+     * nome normalizzato → Supplier Registry ID
+     * Wethod Supplier ID → Supplier Registry ID
+     */
+
+    const supplierByName = new Map<string, SupplierRow>();
+    const supplierByWethodId = new Map<string, string>();
+
+    for (const supplier of suppliers) {
+      const normalisedName = normaliseSupplierName(
+        supplier.name,
+      );
+
+      if (
+        normalisedName &&
+        !supplierByName.has(normalisedName)
+      ) {
+        supplierByName.set(normalisedName, supplier);
+      }
+    }
+
+    for (const link of supplierLinks) {
+      supplierByWethodId.set(
+        link.wethod_supplier_id,
+        link.supplier_id,
+      );
+    }
+
+    /*
+     * Associa ogni supplier presente nel file.
+     *
+     * La chiave viene utilizzata successivamente per valorizzare
+     * supplier_id su ogni ordine.
+     */
+
+    const resolvedSupplierIds = new Map<string, string>();
+    let createdSuppliers = 0;
+    let createdLinks = 0;
+
+    const uniqueSupplierReferences = new Map<
+      string,
+      {
+        supplierId: string;
+        supplierName: string;
+      }
+    >();
+
+    for (const row of importable) {
+      const supplierName = row.supplier.trim();
+      const supplierId = row.supplierId.trim();
+
+      if (!supplierName && !supplierId) continue;
+
+      const referenceKey = supplierReferenceKey(
+        supplierId,
+        supplierName,
+      );
+
+      if (!uniqueSupplierReferences.has(referenceKey)) {
+        uniqueSupplierReferences.set(referenceKey, {
+          supplierId,
+          supplierName,
+        });
+      }
+    }
+
+    for (const [
+      referenceKey,
+      supplierReference,
+    ] of uniqueSupplierReferences) {
+      const supplierId =
+        supplierReference.supplierId.trim();
+
+      const supplierName =
+        supplierReference.supplierName.trim();
+
+      /*
+       * A. Supplier già collegato tramite:
+       *
+       * scuola selezionata + Supplier_Id Wethod
+       */
+
+      if (
+        supplierId &&
+        supplierByWethodId.has(supplierId)
+      ) {
+        resolvedSupplierIds.set(
+          referenceKey,
+          supplierByWethodId.get(supplierId)!,
+        );
+
+        continue;
+      }
+
+      /*
+       * B. Cerca un Supplier Registry esistente con lo stesso
+       * nome normalizzato.
+       *
+       * Questo evita di duplicare un supplier creato manualmente.
+       */
+
+      const normalisedName =
+        normaliseSupplierName(supplierName);
+
+      let registrySupplier =
+        normalisedName
+          ? supplierByName.get(normalisedName)
+          : undefined;
+
+      /*
+       * C. Se il supplier non esiste nel registro, crealo.
+       *
+       * I supplier generati dall'import hanno inizialmente solo:
+       *
+       * - Name
+       * - source = wethod
+       *
+       * Email, VAT, indirizzo ecc. restano compilabili dalla
+       * pagina Suppliers.
+       */
+
+      if (!registrySupplier) {
+        if (!supplierName) {
+          continue;
+        }
+
+        const {
+          data: createdSupplier,
+          error: createSupplierError,
+        } = await sb
+          .from('budget_suppliers')
+          .insert({
+            name: supplierName,
+            source: 'wethod',
+          })
+          .select('id,name,source')
+          .single();
+
+        if (createSupplierError) {
+          throw createSupplierError;
+        }
+
+        registrySupplier =
+          createdSupplier as SupplierRow;
+
+        supplierByName.set(
+          normaliseSupplierName(
+            registrySupplier.name,
+          ),
+          registrySupplier,
+        );
+
+        createdSuppliers += 1;
+      }
+
+      /*
+       * D. Collega il Supplier_Id Wethod al Supplier Registry.
+       *
+       * Se manca Supplier_Id, il collegamento per nome è comunque
+       * sufficiente per valorizzare supplier_id sull'ordine.
+       */
+
+      if (supplierId) {
+        const {
+          error: createLinkError,
+        } = await sb
+          .from('budget_supplier_wethod_links')
+          .insert({
+            supplier_id: registrySupplier.id,
+            school,
+            wethod_supplier_id: supplierId,
+          });
+
+        if (createLinkError) {
+          /*
+           * In caso di race condition o collegamento già creato,
+           * recuperiamo quello esistente.
+           */
+
+          const {
+            data: existingLink,
+            error: existingLinkError,
+          } = await sb
+            .from('budget_supplier_wethod_links')
+            .select('supplier_id')
+            .eq('school', school)
+            .eq('wethod_supplier_id', supplierId)
+            .maybeSingle();
+
+          if (
+            existingLinkError ||
+            !existingLink?.supplier_id
+          ) {
+            throw createLinkError;
+          }
+
+          supplierByWethodId.set(
+            supplierId,
+            existingLink.supplier_id,
+          );
+
+          resolvedSupplierIds.set(
+            referenceKey,
+            existingLink.supplier_id,
+          );
+
+          continue;
+        }
+
+        supplierByWethodId.set(
+          supplierId,
+          registrySupplier.id,
+        );
+
+        createdLinks += 1;
+      }
+
+      resolvedSupplierIds.set(
+        referenceKey,
+        registrySupplier.id,
+      );
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * 2. Importa o aggiorna gli ordini
+     * ----------------------------------------------------------
+     */
+
+    const now = new Date().toISOString();
+
+    for (
+      const chunk of splitIntoChunks(importable, 300)
+    ) {
+      const payload = chunk.map((row) => {
+        const referenceKey = supplierReferenceKey(
+          row.supplierId,
+          row.supplier,
+        );
+
+        return {
           school: row.budgetSchoolCode,
           budget_code: row.jobOrder,
-          description: row.project || `Ordine Wethod ${row.wethodCode}`,
+
+          description:
+            row.project ||
+            `Ordine Wethod ${row.wethodCode}`,
+
           supplier: row.supplier || null,
-          amount: Math.round(row.value * 100) / 100,
-          spent_on: row.orderDate ?? row.startDate ?? now.slice(0, 10),
+
+          supplier_id:
+            resolvedSupplierIds.get(referenceKey) ??
+            null,
+
+          amount:
+            Math.round(row.value * 100) / 100,
+
+          spent_on:
+            row.orderDate ??
+            row.startDate ??
+            now.slice(0, 10),
+
           notes: row.note || null,
           created_by_name: displayName,
+
           wethod_code: row.wethodCode,
           wethod_order_id: row.orderId || null,
-          wethod_supplier_id: row.supplierId || null,
+          wethod_supplier_id:
+            row.supplierId || null,
+
           wethod_project: row.project || null,
           wethod_job_order: row.jobOrder,
           wethod_sent: row.sent,
@@ -284,19 +649,39 @@ function Inner() {
           wethod_start: row.startDate,
           wethod_months: row.months,
           wethod_imported_at: now,
-        }));
-        const { error } = await getSupabase()
-          .from('it_budget_expenses')
-          .upsert(payload, { onConflict: 'school,wethod_code' });
-        if (error) throw error;
+        };
+      });
+
+      const { error } = await sb
+        .from('it_budget_expenses')
+        .upsert(payload, {
+          onConflict: 'school,wethod_code',
+        });
+
+      if (error) {
+        throw error;
       }
-      showToast(`Import completato ✓ ${summary.newRows} nuovi, ${summary.updates} aggiornati, ${summary.unmatched} non associati.`);
-      resetFile();
-    } catch (error) {
-      showToast('Errore: ' + (error as Error).message, true);
     }
-    setBusy(false);
+
+    showToast(
+      `Import completato ✓ ` +
+        `${summary.newRows} nuovi, ` +
+        `${summary.updates} aggiornati, ` +
+        `${summary.unmatched} non associati, ` +
+        `${createdSuppliers} nuovi supplier, ` +
+        `${createdLinks} collegamenti Wethod creati.`,
+    );
+
+    resetFile();
+  } catch (error) {
+    showToast(
+      'Errore: ' + (error as Error).message,
+      true,
+    );
   }
+
+  setBusy(false);
+}
 
   return (
     <>
