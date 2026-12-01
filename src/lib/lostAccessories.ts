@@ -40,6 +40,10 @@ export interface LostAccessoryReport {
   school: string;
   accessories: AccessoryCode[];
   notes: string;
+
+  replacementAssigned: boolean;
+  replacementPhoto: string;
+
   signature: string;
 }
 
@@ -82,6 +86,18 @@ export async function submitLostAccessories(r: LostAccessoryReport): Promise<{ l
     accessories_text: items.map((a) => a.label).join(', '),
     accessories_count: items.length,
     notes: r.notes.trim(),
+    replacement_assigned:
+    r.replacementAssigned,
+
+    replacement_assigned_label:
+      r.replacementAssigned
+        ? 'Yes'
+        : 'No',
+
+    replacement_photo:
+      r.replacementAssigned
+        ? r.replacementPhoto
+        : '',
     signature: r.signature,
   });
   const { error } = await getSupabase()

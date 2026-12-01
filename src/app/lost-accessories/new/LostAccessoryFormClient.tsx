@@ -53,6 +53,9 @@ export default function LostAccessoryFormClient() {
   const { showToast, toastNode } = useToast();
   const signatureRef = useRef<SignaturePadHandle>(null);
   const [hasSignature, setHasSignature] = useState(false);
+  const [replacementAssigned, setReplacementAssigned] = useState<boolean | null>(null);
+  const [replacementPhoto, setReplacementPhoto] = useState('');
+  const [replacementPhotoName, setReplacementPhotoName] = useState('');
   const [type, setType] = useState<PersonType | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -81,13 +84,40 @@ export default function LostAccessoryFormClient() {
       else if (!EMAIL_RE.test(email1.trim())) e.push(['parent1', 'Email non valida.']);
       if (email2.trim() && !EMAIL_RE.test(email2.trim())) e.push(['parent2', 'Email non valida.']);
     }
-    if (items.length === 0) e.push(['items', 'Seleziona almeno un accessorio smarrito.']);
-    if (!hasSignature) {
-    e.push(['signature', 'Inserisci la firma.']);
-    }
-    return e;
-  }
-  const errors: Record<string, string> = tried ? Object.fromEntries(validate()) : {};
+    if (items.length === 0) {
+  e.push([
+    'items',
+    'Seleziona almeno un accessorio smarrito.',
+  ]);
+}
+
+if (replacementAssigned === null) {
+  e.push([
+    'replacement',
+    'Indica se è già stato assegnato un accessorio sostitutivo.',
+  ]);
+}
+
+if (replacementAssigned === true && !replacementPhoto) {
+  e.push([
+    'replacementPhoto',
+    'Scatta o carica una foto dell’accessorio sostitutivo.',
+  ]);
+}
+
+if (!hasSignature) {
+  e.push([
+    'signature',
+    'Inserisci la firma.',
+  ]);
+}
+
+return e;
+}
+
+const errors: Record<string, string> = tried
+  ? Object.fromEntries(validate())
+  : {};
   const bad = (k: string) => (errors[k] ? ' f-bad' : '');
 
   function handleQr(raw: string): boolean {
@@ -115,6 +145,47 @@ export default function LostAccessoryFormClient() {
 
   const toggle = (c: AccessoryCode) => setItems((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
 
+  function handleReplacementPhoto(file: File | null) {
+  if (!file) {
+    setReplacementPhoto('');
+    setReplacementPhotoName('');
+    return;
+  }
+
+  if (!file.type.startsWith('image/')) {
+    showToast('Seleziona un file immagine.', true);
+    return;
+  }
+
+  if (file.size > 8 * 1024 * 1024) {
+    showToast('La foto non può superare 8 MB.', true);
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    if (typeof reader.result !== 'string') {
+      showToast('Impossibile leggere la foto.', true);
+      return;
+    }
+
+    setReplacementPhoto(reader.result);
+    setReplacementPhotoName(file.name);
+  };
+
+  reader.onerror = () => {
+    showToast('Impossibile leggere la foto.', true);
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function clearReplacementPhoto() {
+  setReplacementPhoto('');
+  setReplacementPhotoName('');
+}
+
   function reset() {
     setType(null);
     setFirstName('');
@@ -125,6 +196,9 @@ export default function LostAccessoryFormClient() {
     setOrg('');
     setItems([]);
     setNotes('');
+    setReplacementAssigned(null);
+    setReplacementPhoto('');
+    setReplacementPhotoName('');
     setTried(false);
     setDone(null);
     signatureRef.current?.clear();
@@ -138,19 +212,19 @@ async function handleSubmit() {
   if (missing.length) {
     setTried(true);
 
-    showToast(
-      missing.length === 1
-        ? missing[0][1]
-        : `Compila tutti i campi obbligatori (${missing.length} mancanti).`,
+      showToast(
+        missing.length === 1
+          ? missing[0][1]
+          : `Compila tutti i campi obbligatori (${missing.length} mancanti).`,
       true,
     );
 
-    document
-      .querySelector(`[data-req="${missing[0][0]}"]`)
-      ?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
+      document
+        .querySelector(`[data-req="${missing[0][0]}"]`)
+        ?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
 
     return;
   }
@@ -186,6 +260,12 @@ async function handleSubmit() {
       school: org,
       accessories: items,
       notes,
+      replacementAssigned: replacementAssigned === true,
+
+      replacementPhoto:
+        replacementAssigned === true
+          ? replacementPhoto
+          : '',
       signature,
     });
 
@@ -393,6 +473,153 @@ async function handleSubmit() {
                   </div>
                 </div>
 
+                {/* Replacement accessory */}
+                <div
+                  className={'section' + bad('replacement')}
+                  data-req="replacement"
+                >
+                  <div className="section-title">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M4 7h16v12H4z" />
+                      <path d="M8 7l1.5-2h5L16 7" />
+                      <circle cx="12" cy="13" r="3" />
+                    </svg>
+
+                    Accessorio sostitutivo <Req />
+                  </div>
+
+                  <p className="la-hint">
+                    Has a replacement accessory already been assigned?
+                  </p>
+
+                  <div className="big-selector la-yes-no">
+                    <div
+                      className={
+                        'big-option' +
+                        (replacementAssigned === true ? ' selected' : '')
+                      }
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={replacementAssigned === true}
+                      onClick={() => setReplacementAssigned(true)}
+                      onKeyDown={onActivate(() =>
+                        setReplacementAssigned(true)
+                      )}
+                    >
+                      <span className="la-answer-icon">✓</span>
+
+                      <span className="opt-label">
+                        Yes
+                      </span>
+
+                      <span className="opt-sub">
+                        Replacement assigned
+                      </span>
+                    </div>
+
+                    <div
+                      className={
+                        'big-option' +
+                        (replacementAssigned === false ? ' selected' : '')
+                      }
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={replacementAssigned === false}
+                      onClick={() => {
+                        setReplacementAssigned(false);
+                        clearReplacementPhoto();
+                      }}
+                      onKeyDown={onActivate(() => {
+                        setReplacementAssigned(false);
+                        clearReplacementPhoto();
+                      })}
+                    >
+                      <span className="la-answer-icon">×</span>
+
+                      <span className="opt-label">
+                        No
+                      </span>
+
+                      <span className="opt-sub">
+                        Not assigned yet
+                      </span>
+                    </div>
+                  </div>
+
+                  <Err msg={errors.replacement} />
+
+                  {replacementAssigned === true ? (
+                    <div
+                      className={
+                        'la-photo-block' +
+                        bad('replacementPhoto')
+                      }
+                      data-req="replacementPhoto"
+                    >
+                      <div
+                        className="field"
+                        style={{
+                          marginTop: '1rem',
+                          marginBottom: 0,
+                        }}
+                      >
+                        <label>
+                          Foto dell’accessorio sostitutivo <Req />
+                        </label>
+
+                        <p className="la-hint">
+                          Scatta una foto chiara dell’accessorio
+                          sostitutivo consegnato.
+                        </p>
+
+                        <label className="la-photo-picker">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={(event) =>
+                              handleReplacementPhoto(
+                                event.target.files?.[0] ?? null,
+                              )
+                            }
+                          />
+
+                          <span className="la-photo-button">
+                            {replacementPhoto
+                              ? 'Cambia foto'
+                              : 'Scatta foto'}
+                          </span>
+
+                          <span className="la-photo-name">
+                            {replacementPhotoName ||
+                              'Nessuna foto selezionata'}
+                          </span>
+                        </label>
+                      </div>
+
+                      {replacementPhoto ? (
+                        <div className="la-photo-preview">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={replacementPhoto}
+                            alt="Anteprima accessorio sostitutivo"
+                          />
+
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={clearReplacementPhoto}
+                          >
+                            Rimuovi foto
+                          </button>
+                        </div>
+                      ) : null}
+
+                      <Err msg={errors.replacementPhoto} />
+                    </div>
+                  ) : null}
+                </div>
+
                 {/* Signature */}
                   <div
                     className={'section' + bad('signature')}
@@ -436,13 +663,21 @@ async function handleSubmit() {
                     <Err msg={errors.signature} />
                   </div>
 
-                {tried && Object.keys(errors).length ? (
-                  <div className="f-missing" role="alert">
-                    {Object.keys(errors).length === 1 ? 'Manca 1 campo obbligatorio.' : `Mancano ${Object.keys(errors).length} campi obbligatori.`} Il modulo non può
-                    essere inviato finché non è tutto compilato.
-                  </div>
-                ) : null}
-                <button className="submit-btn" onClick={handleSubmit} disabled={busy}>
+                {tried && Object.keys(errors).length > 0 ? (
+                <div className="f-missing" role="alert">
+                  {Object.keys(errors).length === 1
+                    ? 'Manca 1 campo obbligatorio.'
+                    : `Mancano ${Object.keys(errors).length} campi obbligatori.`}{' '}
+                  Il modulo non può essere inviato finché non è tutto compilato.
+                </div>
+              ) : null}
+
+              <button
+                type="button"
+                className="submit-btn"
+                onClick={handleSubmit}
+                disabled={busy}
+              >
                   <svg viewBox="0 0 24 24">
                     <line x1="22" y1="2" x2="11" y2="13" />
                     <polygon points="22 2 15 22 11 13 2 9 22 2" />
