@@ -4,13 +4,17 @@
    for students), the lost accessories (one or more), notes. Sent to the
    flow WITH names; the history keeps only email + accessories (see
    src/lib/lostAccessories.ts and migration 0023). */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import AuthGuard from '@/components/AuthGuard';
 import QrScanner from '@/components/QrScanner';
 import { useToast } from '@/components/useToast';
 import { ACCESSORIES, type AccessoryCode, type PersonType, submitLostAccessories } from '@/lib/lostAccessories';
 import { DEV_ICONS, DETAIL_ICONS } from '@/lib/deviceIcons';
+
+import SignaturePad, {
+  type SignaturePadHandle,
+} from '@/components/SignaturePad';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ORGS = ['H-INTERNATIONAL SCHOOL SRL', 'H-INTERNATIONAL SCHOOL VICENZA SRL', 'H-INTERNATIONAL SCHOOL ROSÀ SRL'];
@@ -47,6 +51,8 @@ const onActivate = (fn: () => void) => (e: React.KeyboardEvent) => {
 
 export default function LostAccessoryFormClient() {
   const { showToast, toastNode } = useToast();
+  const signatureRef = useRef<SignaturePadHandle>(null);
+  const [hasSignature, setHasSignature] = useState(false);
   const [type, setType] = useState<PersonType | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -76,6 +82,9 @@ export default function LostAccessoryFormClient() {
       if (email2.trim() && !EMAIL_RE.test(email2.trim())) e.push(['parent2', 'Email non valida.']);
     }
     if (items.length === 0) e.push(['items', 'Seleziona almeno un accessorio smarrito.']);
+    if (!hasSignature) {
+    e.push(['signature', 'Inserisci la firma.']);
+    }
     return e;
   }
   const errors: Record<string, string> = tried ? Object.fromEntries(validate()) : {};
@@ -118,39 +127,87 @@ export default function LostAccessoryFormClient() {
     setNotes('');
     setTried(false);
     setDone(null);
+    signatureRef.current?.clear();
+    setHasSignature(false);
     window.scrollTo(0, 0);
   }
 
-  async function handleSubmit() {
-    const missing = validate();
-    if (missing.length) {
-      setTried(true);
-      showToast(missing.length === 1 ? missing[0][1] : `Compila tutti i campi obbligatori (${missing.length} mancanti).`, true);
-      document.querySelector(`[data-req="${missing[0][0]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (!type) return;
-    setBusy(true);
-    try {
-      const res = await submitLostAccessories({
-        personType: type,
-        firstName,
-        lastName,
-        email,
-        parentEmail1: email1,
-        parentEmail2: email2,
-        school: org,
-        accessories: items,
-        notes,
+async function handleSubmit() {
+  const missing = validate();
+
+  if (missing.length) {
+    setTried(true);
+
+    showToast(
+      missing.length === 1
+        ? missing[0][1]
+        : `Compila tutti i campi obbligatori (${missing.length} mancanti).`,
+      true,
+    );
+
+    document
+      .querySelector(`[data-req="${missing[0][0]}"]`)
+      ?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
       });
-      setDone({ logged: res.logged });
-      if (!res.logged) console.error('lost_accessories_log insert failed', res.error);
-      window.scrollTo(0, 0);
-    } catch (e) {
-      showToast('Invio non riuscito: ' + (e as Error).message, true);
+
+    return;
+  }
+
+  if (!type) return;
+
+  const signature = signatureRef.current?.toDataURL() ?? '';
+
+  if (!signatureRef.current?.hasSig() || !signature) {
+    setTried(true);
+    showToast('Inserisci la firma.', true);
+
+    document
+      .querySelector('[data-req="signature"]')
+      ?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+
+    return;
+  }
+
+  setBusy(true);
+
+  try {
+    const res = await submitLostAccessories({
+      personType: type,
+      firstName,
+      lastName,
+      email,
+      parentEmail1: email1,
+      parentEmail2: email2,
+      school: org,
+      accessories: items,
+      notes,
+      signature,
+    });
+
+    setDone({ logged: res.logged });
+
+    if (!res.logged) {
+      console.error(
+        'lost_accessories_log insert failed',
+        res.error,
+      );
     }
+
+    window.scrollTo(0, 0);
+  } catch (e) {
+    showToast(
+      'Invio non riuscito: ' + (e as Error).message,
+      true,
+    );
+  } finally {
     setBusy(false);
   }
+}
 
   return (
     <AuthGuard roles={['it', 'admin']} perm="it.lost_accessories">
@@ -335,6 +392,49 @@ export default function LostAccessoryFormClient() {
                     <textarea rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Es. dove o quando è stato perso" />
                   </div>
                 </div>
+
+                {/* Signature */}
+                  <div
+                    className={'section' + bad('signature')}
+                    data-req="signature"
+                  >
+                    <div className="section-title">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M3 21h18" />
+                        <path d="M5 16c2-4 4-6 6-6 2.5 0 1 4 3 4 1.5 0 2.5-2 4-2 1 0 2 .7 3 2" />
+                      </svg>
+                      Firma <Req />
+                    </div>
+
+                    <p className="la-hint">
+                      Firma nel riquadro qui sotto per confermare la
+                      segnalazione degli accessori smarriti.
+                    </p>
+
+                    <SignaturePad
+                      ref={signatureRef}
+                      onChange={setHasSignature}
+                    />
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        marginTop: '.75rem',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => signatureRef.current?.clear()}
+                        disabled={!hasSignature}
+                      >
+                        Cancella firma
+                      </button>
+                    </div>
+
+                    <Err msg={errors.signature} />
+                  </div>
 
                 {tried && Object.keys(errors).length ? (
                   <div className="f-missing" role="alert">

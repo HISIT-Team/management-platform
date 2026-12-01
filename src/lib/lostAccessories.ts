@@ -40,6 +40,7 @@ export interface LostAccessoryReport {
   school: string;
   accessories: AccessoryCode[];
   notes: string;
+  signature: string;
 }
 
 /** History, newest first (pages through Supabase's 1000-row cap). */
@@ -81,6 +82,7 @@ export async function submitLostAccessories(r: LostAccessoryReport): Promise<{ l
     accessories_text: items.map((a) => a.label).join(', '),
     accessories_count: items.length,
     notes: r.notes.trim(),
+    signature: r.signature,
   });
   const { error } = await getSupabase()
     .from('lost_accessories_log')
