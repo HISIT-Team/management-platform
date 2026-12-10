@@ -12,7 +12,15 @@ import { compressImage } from '@/lib/image';
 import { submitForm } from '@/lib/auth';
 import { compactSignature, logStudentDevice } from '@/lib/deviceLog';
 import { notifyPowerAutomate, splitDataUrl } from '@/lib/powerAutomate';
-import { type DraftSummary, deleteDraft, loadDraft, saveDraft } from '@/lib/deviceDrafts';
+import {
+  type DraftSummary,
+  type DamageCategory,
+  type AccidentalDamageType,
+  deleteDraft,
+  loadDraft,
+  saveDraft,
+} from '@/lib/deviceDrafts';
+
 
 export interface DeviceDef {
   name: string;
@@ -44,6 +52,12 @@ interface DeviceState {
   images: string[];
   hasDamage: boolean;
   damagePhotos: string[];
+
+  damageCategory?: DamageCategory | null;
+  accidentalDamageType?: AccidentalDamageType | null;
+  damageNotes?: string;
+  damageAmount?: number;
+  damageChecked?: boolean;
 }
 
 /* HIS convention: Check-out = device handed TO the {kind} (delivery),
@@ -75,6 +89,28 @@ const OP_TITLE: Record<'Check-in' | 'Check-out', string> = { 'Check-out': 'Check
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** Front + back of every MacBook / iPad. */
 const MIN_DEVICE_PHOTOS = 2;
+
+function calculateDamageAmount(
+  category?: DamageCategory | null,
+  damageType?: AccidentalDamageType | null,
+): number {
+  if (category !== 'accidental') return 0;
+
+  switch (damageType) {
+    case 'screen':
+    case 'keyboard':
+      return 99;
+
+    case 'liquid':
+      return 259;
+
+    case 'other':
+      return 259;
+
+    default:
+      return 0;
+  }
+}
 
 /** Red asterisk on required labels. */
 const Req = () => (
@@ -145,12 +181,21 @@ const onActivate = (fn: () => void) => (e: React.KeyboardEvent) => {
   }
 };
 
-export default function DeviceCheckoutForm({ config }: { config: CheckoutConfig }) {
+export default function DeviceCheckoutForm({
+  config,
+}: {
+  config: CheckoutConfig;
+}) {
   const { showToast, toastNode } = useToast();
+
   const sigRef = useRef<SignaturePadHandle>(null);
 
   const [op, setOp] = useState<'Check-in' | 'Check-out' | null>(null);
   const [fixedOp, setFixedOp] = useState(false);
+
+  const isStudentCheckin =
+    config.kind === 'student' && op === 'Check-in';
+
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -272,10 +317,35 @@ export default function DeviceCheckoutForm({ config }: { config: CheckoutConfig 
       const st = getState(dev);
       const entry: Record<string, unknown> = { asset_id: st.assetId.trim() };
       if (config.needsPhotos.includes(dev)) {
-        entry.images = st.images;
-        entry.has_damage = st.hasDamage;
-        entry.damage_photos = st.hasDamage ? st.damagePhotos : [];
-      }
+  entry.images = st.images;
+  entry.has_damage = st.hasDamage;
+  entry.damage_photos = st.hasDamage ? st.damagePhotos : [];
+
+  if (
+    config.kind === 'student' &&
+    op === 'Check-in' &&
+    dev === 'MacBook'
+  ) {
+    entry.damage_category =
+      st.hasDamage ? st.damageCategory ?? null : null;
+
+    entry.accidental_damage_type =
+      st.hasDamage && st.damageCategory === 'accidental'
+        ? st.accidentalDamageType ?? null
+        : null;
+
+    entry.damage_notes =
+      st.hasDamage ? st.damageNotes?.trim() ?? '' : '';
+
+    entry.damage_amount =
+      st.hasDamage
+        ? calculateDamageAmount(
+            st.damageCategory,
+            st.accidentalDamageType,
+          )
+        : 0;
+  }
+}
       out[dev] = entry;
     });
     return out;
@@ -376,9 +446,53 @@ export default function DeviceCheckoutForm({ config }: { config: CheckoutConfig 
       const st = getState(dev);
       if (!st.assetId.trim()) e.push([`id:${dev}`, `Enter the ${dev} asset ID.`]);
       if (config.needsPhotos.includes(dev)) {
-        if (st.images.length < MIN_DEVICE_PHOTOS) e.push([`photos:${dev}`, `Add the front and back photos of the ${dev} (at least ${MIN_DEVICE_PHOTOS}).`]);
-        if (st.hasDamage && st.damagePhotos.length === 0) e.push([`damage:${dev}`, `Add at least one photo of the damage.`]);
+  if (st.images.length < MIN_DEVICE_PHOTOS) {
+    e.push([
+      `photos:${dev}`,
+      `Add the front and back photos of the ${dev} (at least ${MIN_DEVICE_PHOTOS}).`,
+    ]);
+  }
+
+  const studentMacCheckin =
+    config.kind === 'student' &&
+    op === 'Check-in' &&
+    dev === 'MacBook';
+
+  if (studentMacCheckin) {
+    if (!st.damageChecked) {
+      e.push([
+        `damageChoice:${dev}`,
+        'Indicate whether the MacBook has any damage.',
+      ]);
+    }
+
+    if (st.damageChecked && st.hasDamage) {
+      if (!st.damageCategory) {
+        e.push([
+          `damageCategory:${dev}`,
+          'Select Technical issue or Accidental damage.',
+        ]);
       }
+
+      if (
+        st.damageCategory === 'accidental' &&
+        !st.accidentalDamageType
+      ) {
+        e.push([
+          `damageType:${dev}`,
+          'Select the type of accidental damage.',
+        ]);
+      }
+    }
+  }
+
+  if (st.hasDamage && st.damagePhotos.length === 0) {
+    e.push([
+      `damage:${dev}`,
+      'Add at least one photo of the damage.',
+    ]);
+  }
+}
     }
     if (!signer) e.push(['signer', 'Select who is signing.']);
     if (!hasSig) e.push(['signature', 'The signature is required.']);
@@ -733,28 +847,232 @@ export default function DeviceCheckoutForm({ config }: { config: CheckoutConfig 
                                 <PhotoGrid photos={st.images} onAdd={(f) => addPhotos(dev, 'images', f)} onDelete={(i) => setState(dev, { images: st.images.filter((_, x) => x !== i) })} />
                                 <Err msg={errors[`photos:${dev}`]} />
                               </div>
-                              <label className={'damage-toggle' + (st.hasDamage ? ' active' : '')}>
-                                <input type="checkbox" checked={st.hasDamage} onChange={(e) => setState(dev, { hasDamage: e.target.checked })} />
-                                <span>Any damage?</span>
-                              </label>
-                              {st.hasDamage && (
-                                <div className={'damage-section' + bad(`damage:${dev}`)} data-req={`damage:${dev}`}>
-                                  <span className="damage-label">
-                                    Damage photos — {dev} <Req />
-                                  </span>
-                                  <PhotoGrid photos={st.damagePhotos} onAdd={(f) => addPhotos(dev, 'damagePhotos', f)} onDelete={(i) => setState(dev, { damagePhotos: st.damagePhotos.filter((_, x) => x !== i) })} />
-                                  <Err msg={errors[`damage:${dev}`]} />
-                                </div>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
+                              {isStudentCheckin && dev === 'MacBook' ? (
+  <>
+    {/* Damage presence */}
+    <div className={'f-block' + bad(`damageChoice:${dev}`)} data-req={`damageChoice:${dev}`}>
+      <span className="subsection-label">
+        Any damage? <Req />
+      </span>
 
-              {/* Signature */}
+      <div className="big-selector">
+        {[
+          { value: false, label: 'No damage' },
+          { value: true, label: 'Damage detected' },
+        ].map((option) => (
+          <button
+            key={String(option.value)}
+            type="button"
+            className={
+              'big-option' +
+              (st.damageChecked && st.hasDamage === option.value
+  ? ' selected'
+  : '')
+            }
+            onClick={() =>
+  setState(dev, {
+    damageChecked: true,
+    hasDamage: option.value,
+    damageCategory: null,
+    accidentalDamageType: null,
+    damageNotes: '',
+    damageAmount: 0,
+    damagePhotos: option.value ? st.damagePhotos : [],
+  })
+}
+          >
+            <span className="opt-label">
+              {option.label}
+            </span>
+          </button>
+        ))}
+      </div>
+      <Err msg={errors[`damageChoice:${dev}`]} />
+    </div>
+
+    {st.hasDamage ? (
+      <div className="damage-section">
+        <span className="subsection-label">
+          Damage category <Req />
+        </span>
+
+        <div className="big-selector">
+          <button
+            type="button"
+            className={
+              'big-option' +
+              (st.damageCategory === 'technical' ? ' selected' : '')
+            }
+            onClick={() =>
+              setState(dev, {
+                damageCategory: 'technical',
+                accidentalDamageType: null,
+                damageAmount: 0,
+              })
+            }
+          >
+            <span className="opt-label">Technical issue</span>
+          </button>
+
+          <button
+            type="button"
+            className={
+              'big-option' +
+              (st.damageCategory === 'accidental' ? ' selected' : '')
+            }
+            onClick={() =>
+              setState(dev, {
+                damageCategory: 'accidental',
+                accidentalDamageType: null,
+                damageAmount: 0,
+              })
+            }
+          >
+            <span className="opt-label">Accidental damage</span>
+          </button>
+        </div>
+
+        {st.damageCategory === 'accidental' ? (
+          <>
+            <span className="subsection-label">
+              Type of accidental damage <Req />
+            </span>
+
+            <div className="big-selector">
+              {[
+                { value: 'screen', label: 'Screen' },
+                { value: 'keyboard', label: 'Keyboard / Trackpad' },
+                { value: 'liquid', label: 'Liquid damage' },
+                { value: 'other', label: 'Other' },
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={
+                    'big-option' +
+                    (st.accidentalDamageType === item.value
+                      ? ' selected'
+                      : '')
+                  }
+                  onClick={() =>
+                    setState(dev, {
+                      accidentalDamageType:
+                        item.value as AccidentalDamageType,
+                      damageAmount: calculateDamageAmount(
+                        'accidental',
+                        item.value as AccidentalDamageType,
+                      ),
+                    })
+                  }
+                >
+                  <span className="opt-label">
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {st.accidentalDamageType ? (
+              <div className="preview">
+                <span>Repair contribution</span>
+                <b>€{st.damageAmount ?? 0}</b>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        <div className="field" style={{ marginTop: 16 }}>
+          <label>Damage notes</label>
+          <textarea
+            rows={3}
+            value={st.damageNotes ?? ''}
+            onChange={(e) =>
+              setState(dev, {
+                damageNotes: e.target.value,
+              })
+            }
+            placeholder="Describe the issue or damage..."
+          />
+        </div>
+
+        <div
+          className={'f-block' + bad(`damage:${dev}`)}
+          data-req={`damage:${dev}`}
+        >
+          <span className="subsection-label">
+            Damage photos <Req />
+          </span>
+
+          <PhotoGrid
+            photos={st.damagePhotos}
+            onAdd={(files) =>
+              addPhotos(dev, 'damagePhotos', files)
+            }
+            onDelete={(i) =>
+              setState(dev, {
+                damagePhotos: st.damagePhotos.filter(
+                  (_, index) => index !== i,
+                ),
+              })
+            }
+          />
+
+          <Err msg={errors[`damage:${dev}`]} />
+        </div>
+      </div>
+    ) : null}
+  </>
+) : (
+  <>
+    {/* Original behaviour for other forms */}
+    <label className={'damage-toggle' + (st.hasDamage ? ' active' : '')}>
+      <input
+        type="checkbox"
+        checked={st.hasDamage}
+        onChange={(e) =>
+          setState(dev, { hasDamage: e.target.checked })
+        }
+      />
+      <span>Any damage?</span>
+    </label>
+
+    {st.hasDamage && (
+      <div
+        className={'damage-section' + bad(`damage:${dev}`)}
+        data-req={`damage:${dev}`}
+      >
+        <span className="damage-label">
+          Damage photos — {dev} <Req />
+        </span>
+
+        <PhotoGrid
+          photos={st.damagePhotos}
+          onAdd={(files) =>
+            addPhotos(dev, 'damagePhotos', files)
+          }
+          onDelete={(i) =>
+            setState(dev, {
+              damagePhotos: st.damagePhotos.filter(
+                (_, index) => index !== i,
+              ),
+            })
+          }
+        />
+
+        <Err msg={errors[`damage:${dev}`]} />
+      </div>
+    )}
+  </>
+)}
+  </>
+)}
+</div>
+);
+})}
+</div>
+</div>
+
+{/* Signature */}
               <div className="section">
                 <div className="section-title">
                   <svg viewBox="0 0 24 24">

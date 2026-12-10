@@ -10,11 +10,27 @@ import { getSupabase } from './supabase';
 export type DraftKind = 'student' | 'employee';
 export type DraftOp = 'Check-in' | 'Check-out';
 
+export type DamageCategory =
+  | 'technical'
+  | 'accidental';
+
+export type AccidentalDamageType =
+  | 'screen'
+  | 'keyboard'
+  | 'liquid'
+  | 'other';
+
 export interface DraftDeviceState {
   assetId: string;
   images: string[];
   hasDamage: boolean;
   damagePhotos: string[];
+
+  damageCategory?: DamageCategory | null;
+  accidentalDamageType?: AccidentalDamageType | null;
+  damageNotes?: string;
+  damageAmount?: number;
+  damageChecked?: boolean;
 }
 
 /** Form state kept in a draft (no signature). */
