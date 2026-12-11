@@ -10,17 +10,30 @@ export async function listManagedBudgets(lifecycle: BudgetLifecycle = 'active'):
   const { data, error } = await getSupabase().from('budget_catalog').select('id,slug,name,description,legacy_it,active,lifecycle').eq('lifecycle', lifecycle).order('name');
   if (error) throw error; return (data ?? []) as ManagedBudget[];
 }
-export async function createManagedBudget(name: string, description: string): Promise<ManagedBudget> {
-  const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 39);
-  const { data, error } = await getSupabase().from('budget_catalog').insert({ name: name.trim(), description: description.trim() || null, slug }).select('id,slug,name,description,legacy_it,active,lifecycle').single();
-  if (error) throw error;
-  const schools = [
-    { school: 'venezia', name: 'Venezia', full_name: 'H-International School Venezia', location: 'Roncade (TV)' },
-    { school: 'vicenza', name: 'Vicenza', full_name: 'H-International School Vicenza', location: 'Vicenza (VI)' },
-    { school: 'rosa', name: 'Rosà', full_name: 'H-International School Rosà', location: 'Rosà (VI)' },
-  ].map((s) => ({ ...s, budget_id: data.id, code: `${slug}_${s.school}` }));
-  const { error: schoolsError } = await getSupabase().from('budget_schools').insert(schools);
-  if (schoolsError) throw schoolsError;
+export async function createManagedBudget(
+  name: string,
+  description: string
+): Promise<ManagedBudget> {
+
+  const cleanName = name.trim();
+
+  if (cleanName.length < 2 || cleanName.length > 80) {
+    throw new Error('Il nome del budget deve contenere da 2 a 80 caratteri.');
+  }
+
+  const { data, error } = await getSupabase().rpc('budget_create', {
+    p_name: cleanName,
+    p_description: description.trim() || null,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('Creazione budget non riuscita.');
+  }
+
   return data as ManagedBudget;
 }
 export async function setManagedBudgetLifecycle(id: string, lifecycle: BudgetLifecycle): Promise<void> {
