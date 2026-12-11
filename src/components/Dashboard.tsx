@@ -116,7 +116,11 @@ export default function Dashboard() {
     if (companies.length <= 1) dismissCompanyPick();
   }, [companies.length]);
 
-  const access = { roles: user?.roles ?? [], perms: user?.perms ?? null };
+  const access = {
+  roles: user?.roles ?? [],
+  perms: user?.perms ?? null,
+  hasBudgetAccess: user?.hasBudgetAccess ?? false,
+};
   const co = company?.id ?? 'venezia';
   const onVe = co === 'venezia';
   // What the dashboard shows follows the company and the role's permissions.

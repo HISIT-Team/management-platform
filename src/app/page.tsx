@@ -11,6 +11,7 @@ import { getCurrentUser, ensureProfile, loadProfile, profileRoles, type Profile 
 import { SIGNUP_ENABLED } from '@/lib/features';
 import { navFor } from '@/lib/nav';
 import { loadMyPermissions } from '@/lib/permissions';
+import { getSupabase } from '@/lib/supabase';
 
 export default function HomePage() {
   // Coming back from another page of the app: show the dashboard straight away.
@@ -37,16 +38,39 @@ export default function HomePage() {
       }
       if (!active) return;
       const roles = profileRoles(profile);
-      const perms = await loadMyPermissions();
-      if (!active) return;
-      const hasSection = navFor({ roles, perms }).some((g) => g.items.some((i) => i.href !== '/'));
-      // Roles of one company (e.g. teachers.hro) get the platform even with no section yet.
-      const companyRole = roles.some((r) => /\.(hvi|hro)$/.test(r));
-      // Guests (new sign-ups) and accounts without any section get their own home.
-      if (roles.includes('guest') || (!hasSection && !companyRole)) {
-        window.location.replace('/guest');
-        return;
-      }
+const perms = await loadMyPermissions();
+
+// Verifica se l'utente ha accesso ad almeno un budget
+const { data: hasBudgetAccess, error: budgetAccessError } =
+  await getSupabase().rpc('budget_has_any_access');
+
+if (!active) return;
+
+const canAccessBudget =
+  !budgetAccessError && hasBudgetAccess === true;
+
+// Verifica le sezioni accessibili
+const hasSection = navFor({
+  roles,
+  perms,
+  hasBudgetAccess: canAccessBudget,
+}).some((g) =>
+  g.items.some((i) => i.href !== '/')
+);
+
+// Verifica i ruoli aziendali
+const companyRole = roles.some((r) =>
+  /\.(hvi|hro)$/.test(r)
+);
+
+// Reindirizza i Guest senza budget assegnati
+if (
+  (roles.includes('guest') && !canAccessBudget) ||
+  (!hasSection && !companyRole && !canAccessBudget)
+) {
+  window.location.replace('/guest');
+  return;
+}
       setState('in');
     })();
     return () => {

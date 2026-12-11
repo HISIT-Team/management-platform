@@ -66,7 +66,11 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-export interface Access { roles: string[]; perms: string[] | null; }
+export interface Access {
+  roles: string[];
+  perms: string[] | null;
+  hasBudgetAccess?: boolean;
+}
 export const isTop = (roles: string[]) => roles.includes('owner') || roles.includes('superadmin');
 export const ADMIN_ONLY_PERMS = ['it.budget', 'vi.budget', 'ro.budget', 'it.tasks'];
 export function canSee(mine: string[], allowed: string[]): boolean {
@@ -81,13 +85,31 @@ export function allows(access: Access, perm: string | undefined, roles: string[]
   if (perm && access.perms) return access.perms.includes(perm);
   return canSee(access.roles, roles);
 }
-export function navFor(access: Access, company?: string | null): NavGroup[] {
+export function navFor(
+  access: Access,
+  company?: string | null
+): NavGroup[] {
   return NAV.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => !company || !item.company || item.company === company)
-      .map((item) => ({ ...item, children: item.children?.filter((child) => allows(access, child.perm, child.roles)) }))
-      .filter((item) => allows(access, item.perm, item.roles) || (item.children?.length ?? 0) > 0),
+      .filter(
+        (item) =>
+          !company ||
+          !item.company ||
+          item.company === company
+      )
+      .map((item) => ({
+        ...item,
+        children: item.children?.filter((child) =>
+          allows(access, child.perm, child.roles)
+        ),
+      }))
+      .filter(
+        (item) =>
+          (item.href === '/budget' && access.hasBudgetAccess === true) ||
+          allows(access, item.perm, item.roles) ||
+          (item.children?.length ?? 0) > 0
+      ),
   })).filter((group) => group.items.length);
 }
 export function isActive(item: NavItem, pathname: string): boolean {

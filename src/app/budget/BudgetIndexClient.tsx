@@ -9,6 +9,11 @@ import { createManagedBudget, deleteManagedBudgetPermanently, listManagedBudgets
 import { getSupabase } from '@/lib/supabase';
 
 type User = { id: string; email: string; first_name: string | null; last_name: string | null };
+type BudgetSchoolOption = {
+  code: string;
+  school: string;
+  name: string;
+};
 type AccessRow = { profile_id: string; email: string; first_name: string | null; last_name: string | null; school_code: string; can_edit: boolean };
 const SCHOOL_NAMES: Record<string, string> = { venezia: 'Venezia', vicenza: 'Vicenza', rosa: 'Rosà' };
 const isBudgetAdmin = (roles: string[]) => roles.some((role) => ['owner', 'superadmin', 'controller'].includes(role));
@@ -26,6 +31,7 @@ function Inner() {
   const [description, setDescription] = useState('');
   const [selectedBudget, setSelectedBudget] = useState<ManagedBudget | null>(null);
   const [accessRows, setAccessRows] = useState<AccessRow[]>([]);
+  const [budgetSchools, setBudgetSchools] = useState<BudgetSchoolOption[]>([]);
   const [memberId, setMemberId] = useState('');
   const [schoolCode, setSchoolCode] = useState('*');
   const [canEdit, setCanEdit] = useState(false);
@@ -38,6 +44,17 @@ const loadBudgets = async (scope = lifecycle) => {
   } catch (error) {
     showToast((error as Error).message, true);
   }
+};
+const loadBudgetSchools = async (budgetId: string) => {
+  const { data, error } = await getSupabase()
+    .from('budget_schools')
+    .select('code,school,name')
+    .eq('budget_id', budgetId)
+    .order('school');
+
+  if (error) throw error;
+
+  setBudgetSchools((data ?? []) as BudgetSchoolOption[]);
 };
   const loadAccess = async (budgetId: string) => {
     const { data, error } = await getSupabase().rpc('budget_access_list', { p_budget: budgetId });
@@ -68,7 +85,12 @@ const loadBudgets = async (scope = lifecycle) => {
   }
   async function openAccess(budget: ManagedBudget) {
     setSelectedBudget(budget); setMemberId(''); setSchoolCode('*'); setCanEdit(false);
-    try { await loadAccess(budget.id); } catch (error) { showToast((error as Error).message, true); }
+    try {
+  await Promise.all([
+    loadAccess(budget.id),
+    loadBudgetSchools(budget.id),
+  ]);
+} catch (error) { showToast((error as Error).message, true); }
   }
   async function grantAccess() {
     if (!selectedBudget || !memberId) return showToast('Seleziona una persona.', true);
@@ -101,7 +123,16 @@ const loadBudgets = async (scope = lifecycle) => {
     {lifecycle === 'trash' && canAdmin ? <div className="trash-actions">{budgets.map((budget) => <button key={budget.id} className="btn-quiet danger" onClick={() => void deleteBudget(budget)} disabled={busy}>Elimina definitivamente “{budget.name}”</button>)}</div> : null}
   </main>
   {newBudgetOpen ? <div className="b-overlay" role="dialog" aria-modal="true" aria-label="Crea un nuovo budget"><div className="b-modal"><div className="b-modal-head"><div><h2>Nuovo budget</h2><p>Verranno create Venezia, Vicenza e Rosà.</p></div></div><div className="b-modal-body"><div className="field"><label htmlFor="budget-name">Nome <span className="req">*</span></label><input id="budget-name" type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="Es. Marketing 2026/27" autoFocus /></div><div className="field"><label htmlFor="budget-description">Descrizione</label><textarea id="budget-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Facoltativa" /></div></div><div className="b-modal-foot"><button className="btn-quiet" onClick={() => setNewBudgetOpen(false)} disabled={busy}>Annulla</button><button className="btn-primary" onClick={() => void createBudget()} disabled={busy}>{busy ? 'Creazione…' : 'Crea budget'}</button></div></div></div> : null}
-  {selectedBudget ? <div className="b-overlay" role="dialog" aria-modal="true" aria-label={`Accessi per ${selectedBudget.name}`}><div className="b-modal"><div className="b-modal-head"><div><h2>Assegna accesso</h2><p>Permessi indipendenti dal ruolo globale della piattaforma.</p></div></div><div className="b-modal-body"><div className="field"><label htmlFor="access-budget">Budget attivo <span className="req">*</span></label><select id="access-budget" value={selectedBudget.id} onChange={(event) => { const budget = budgets.find((item) => item.id === event.target.value); if (budget) { setSelectedBudget(budget); setSchoolCode('*'); void loadAccess(budget.id); } }}>{budgets.filter((budget) => !budget.legacy_it).map((budget) => <option key={budget.id} value={budget.id}>{budget.name}</option>)}</select></div><div className="field"><label htmlFor="budget-person">Persona <span className="req">*</span></label><select id="budget-person" value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">Seleziona una persona</option>{users.map((user) => <option key={user.id} value={user.id}>{displayName(user)} · {user.email}</option>)}</select></div><div className="field"><label htmlFor="access-school">Scuole autorizzate <span className="req">*</span></label><select id="access-school" value={schoolCode} onChange={(event) => setSchoolCode(event.target.value)}><option value="*">Tutte le scuole</option>{Object.entries(SCHOOL_NAMES).map(([key, label]) => <option key={key} value={`${selectedBudget.slug}_${key}`}>{label}</option>)}</select><p className="field-help">Puoi assegnare tutte le scuole oppure una sola sede.</p></div><label className="access-check"><input type="checkbox" checked={canEdit} onChange={(event) => setCanEdit(event.target.checked)} /> Può modificare stanziamenti e spese</label>{accessRows.length ? <div className="access-list">{accessRows.map((row) => <div className="access-row" key={`${row.profile_id}-${row.school_code}`}><div><strong>{`${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || row.email}</strong><span>{row.email} · {row.school_code === '*' ? 'Tutte le scuole' : SCHOOL_NAMES[row.school_code.split('_').at(-1) ?? '']}</span></div><span className={`pill ${row.can_edit ? 'ok' : 'warn'}`}>{row.can_edit ? 'Modifica' : 'Sola lettura'}</span></div>)}</div> : <p className="access-empty">Nessun accesso specifico assegnato.</p>}</div><div className="b-modal-foot"><button className="btn-quiet" onClick={() => setSelectedBudget(null)} disabled={busy}>Chiudi</button><button className="btn-primary" onClick={() => void grantAccess()} disabled={busy}>{busy ? 'Salvataggio…' : 'Assegna accesso'}</button></div></div></div> : null}
+  {selectedBudget ? <div className="b-overlay" role="dialog" aria-modal="true" aria-label={`Accessi per ${selectedBudget.name}`}><div className="b-modal"><div className="b-modal-head"><div><h2>Assegna accesso</h2><p>Permessi indipendenti dal ruolo globale della piattaforma.</p></div></div><div className="b-modal-body"><div className="field"><label htmlFor="access-budget">Budget attivo <span className="req">*</span></label><select id="access-budget" value={selectedBudget.id} onChange={(event) => { const budget = budgets.find((item) => item.id === event.target.value); if (budget) { setSelectedBudget(budget); setSchoolCode('*'); void Promise.all([
+  loadAccess(budget.id),
+  loadBudgetSchools(budget.id),
+]).catch((error) =>
+  showToast((error as Error).message, true)
+);} }}>{budgets.filter((budget) => !budget.legacy_it).map((budget) => <option key={budget.id} value={budget.id}>{budget.name}</option>)}</select></div><div className="field"><label htmlFor="budget-person">Persona <span className="req">*</span></label><select id="budget-person" value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">Seleziona una persona</option>{users.map((user) => <option key={user.id} value={user.id}>{displayName(user)} · {user.email}</option>)}</select></div><div className="field"><label htmlFor="access-school">Scuole autorizzate <span className="req">*</span></label><select id="access-school" value={schoolCode} onChange={(event) => setSchoolCode(event.target.value)}><option value="*">Tutte le scuole</option>{budgetSchools.map((school) => (
+  <option key={school.code} value={school.code}>
+    {school.name}
+  </option>
+))}</select><p className="field-help">Puoi assegnare tutte le scuole oppure una sola sede.</p></div><label className="access-check"><input type="checkbox" checked={canEdit} onChange={(event) => setCanEdit(event.target.checked)} /> Può modificare stanziamenti e spese</label>{accessRows.length ? <div className="access-list">{accessRows.map((row) => <div className="access-row" key={`${row.profile_id}-${row.school_code}`}><div><strong>{`${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || row.email}</strong><span>{row.email} · {row.school_code === '*' ? 'Tutte le scuole' : SCHOOL_NAMES[row.school_code.split('_').at(-1) ?? '']}</span></div><span className={`pill ${row.can_edit ? 'ok' : 'warn'}`}>{row.can_edit ? 'Modifica' : 'Sola lettura'}</span></div>)}</div> : <p className="access-empty">Nessun accesso specifico assegnato.</p>}</div><div className="b-modal-foot"><button className="btn-quiet" onClick={() => setSelectedBudget(null)} disabled={busy}>Chiudi</button><button className="btn-primary" onClick={() => void grantAccess()} disabled={busy}>{busy ? 'Salvataggio…' : 'Assegna accesso'}</button></div></div></div> : null}
   {toastNode}</div></>;
 }
 

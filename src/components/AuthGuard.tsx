@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { checkAccess, profileName, profileRoles } from '@/lib/auth';
 import { type Access, allows } from '@/lib/nav';
 import AppShell, { type ShellUser } from './AppShell';
+import { getSupabase } from '@/lib/supabase';
 
 // Last signed-in user shown in the shell (navigation only, no protected data).
 let lastShellUser: ShellUser | null = null;
@@ -50,20 +51,32 @@ export default function AuthGuard({ roles, perm, shell = true, children }: AuthG
 
   useEffect(() => {
     let active = true;
-    checkAccess(roles, perm).then((res) => {
+    checkAccess(roles, perm).then(async (res) => {
       if (!active) return;
       if (res.status === 'ok') {
         const r = profileRoles(res.profile);
+        const { data: hasBudgetAccess, error: budgetAccessError } =
+  await getSupabase().rpc('budget_has_any_access');
+
+if (!active) return;
+
+const canAccessBudget =
+  !budgetAccessError && hasBudgetAccess === true;
         const u: ShellUser = {
           name: profileName(res.profile, res.user.email ?? ''),
           email: res.user.email ?? '',
           roles: r,
           perms: res.perms,
+          hasBudgetAccess: canAccessBudget,
           avatar: typeof res.profile?.avatar === 'string' ? res.profile.avatar : null,
         };
         lastShellUser = u;
         setShellUser(u);
-        setAccess({ roles: r, perms: res.perms });
+        setAccess({
+  roles: r,
+  perms: res.perms,
+  hasBudgetAccess: canAccessBudget,
+});
         setReady(true);
       } else if (res.status === 'unauthenticated' || res.status === 'mfa') {
         lastShellUser = null;

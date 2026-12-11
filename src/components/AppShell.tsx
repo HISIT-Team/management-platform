@@ -16,8 +16,8 @@ export interface ShellUser {
   name: string;
   email: string;
   roles: string[];
-  /** Permissions of the role (null: not available, roles decide). */
   perms: string[] | null;
+  hasBudgetAccess?: boolean;
   avatar: string | null;
 }
 
@@ -103,7 +103,11 @@ export default function AppShell({ user, children }: { user: ShellUser; children
     };
   }, []);
   const zoom = zoomFor(ui.prefs, ui.width);
-  const access = { roles: user.roles, perms: user.perms };
+  const access = {
+  roles: user.roles,
+  perms: user.perms,
+  hasBudgetAccess: user.hasBudgetAccess ?? false,
+};
 
   // Company: the one of the page being viewed, else the one chosen (stored).
   const companies = companiesFor(access);
