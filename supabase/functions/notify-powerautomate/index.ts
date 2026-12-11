@@ -133,6 +133,40 @@ function sanitize(b: Record<string, unknown>): Record<string, unknown> | null {
   }),
 );
 
+  // Riepilogo danni per Power Automate
+
+const deviceDetails = out.device_details as Record<
+  string,
+  {
+    asset_id: string;
+    has_damage: boolean;
+    damage_category: string | null;
+    accidental_damage_type: string | null;
+    damage_notes: string;
+    damage_amount: number;
+  }
+>;
+
+const damagedDevices = Object.entries(deviceDetails)
+  .filter(([, device]) => device.has_damage)
+  .map(([deviceType, device]) => ({
+    device: deviceType,
+    asset_id: device.asset_id,
+    damage_category: device.damage_category,
+    accidental_damage_type: device.accidental_damage_type,
+    damage_notes: device.damage_notes,
+    damage_amount: device.damage_amount,
+  }));
+
+out.has_any_damage = damagedDevices.length > 0;
+
+out.total_damage_amount = damagedDevices.reduce(
+  (total, device) => total + device.damage_amount,
+  0
+);
+
+out.damaged_devices = damagedDevices;
+
   const sigB64 = str(b.signature_base64, MAX_SIGNATURE);
   out.signature_base64 = /^[A-Za-z0-9+/=]*$/.test(sigB64) ? sigB64 : '';
   out.signature_mime = /^image\/(jpeg|png|webp)$/.test(String(out.signature_mime)) ? out.signature_mime : 'image/jpeg';
@@ -178,8 +212,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405, cors);
 
-  const webhook = Deno.env.get('POWER_AUTOMATE_WEBHOOK_URL');
-  if (!webhook) return json({ error: 'POWER_AUTOMATE_WEBHOOK_URL secret is not set' }, 500, cors);
+  const checkoutWebhook = Deno.env.get('POWER_AUTOMATE_WEBHOOK_URL');
+  const checkinWebhook = Deno.env.get('WEBHOOK_STUDENT_CHECKIN');
 
   // ── Who is calling? ────────────────────────────────────────────
   const authHeader = req.headers.get('Authorization') ?? '';
@@ -226,6 +260,19 @@ Deno.serve(async (req) => {
   });
 
   // ── Forward to Power Automate ──────────────────────────────────
+  const webhook =
+  outgoing.form_type === 'student_checkin'
+    ? checkinWebhook
+    : checkoutWebhook;
+
+  if (!webhook) {
+    return json(
+      { error: 'Power Automate webhook not configured for this form' },
+      500,
+      cors
+    );
+  }
+
   try {
     const res = await fetch(webhook, {
       method: 'POST',
