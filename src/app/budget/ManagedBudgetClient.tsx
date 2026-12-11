@@ -169,7 +169,7 @@ function Picker({
           position: absolute !important;
 
           top: 24px !important;
-          right: 24px !important;
+          right: 90px !important;
           left: auto !important;
           bottom: auto !important;
 
@@ -252,7 +252,7 @@ function Picker({
 
           .budget-school-picker-card .budget-school-delete {
             top: 16px !important;
-            right: 16px !important;
+            right: 72px !important;
 
             width: 36px !important;
             height: 36px !important;
