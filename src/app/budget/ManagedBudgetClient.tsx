@@ -45,18 +45,87 @@ function Picker({
                   <div className="school-meta">Apri commesse, stanziamenti e registrazioni</div>
                 </Link>
                 {canAdmin && (
-                  <button type="button" className="btn-quiet danger" disabled={busy}
-                    aria-label={`Elimina ${school.name} dal budget ${budget.name}`}
-                    onClick={() => onDelete(school)}>
-                    Elimina scuola
-                  </button>
-                )}
+  <button
+    type="button"
+    className="school-delete-btn"
+    disabled={busy}
+    aria-label={`Elimina ${school.name} dal budget ${budget.name}`}
+    onClick={() => onDelete(school)}
+  >
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+      <path d="M10 10v7" />
+      <path d="M14 10v7" />
+    </svg>
+    <span>Elimina scuola</span>
+  </button>
+)}
                 <Link className="school-go" aria-label={`Apri ${school.name}`} href={`/budget/manage?budget=${encodeURIComponent(budget.id)}&school=${encodeURIComponent(school.code)}`}>→</Link>
               </article>
             ))}
           </div>
         </div>
       </div>
+      <style>{`
+  .school-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+
+    padding: 10px 16px;
+    border: 1px solid #f1cccc;
+    border-radius: 10px;
+
+    background: #fff5f5;
+    color: #a52632;
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .school-delete-btn:hover:not(:disabled) {
+    background: #a52632;
+    border-color: #a52632;
+    color: white;
+    transform: translateY(-1px);
+  }
+
+  .school-delete-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .school-delete-btn:focus-visible {
+    outline: 2px solid #a52632;
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 600px) {
+    .school-delete-btn {
+      padding: 9px 12px;
+      font-size: 12px;
+    }
+  }
+`}</style>
     </>
   );
 }
