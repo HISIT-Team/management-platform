@@ -75,11 +75,63 @@ function sanitize(b: Record<string, unknown>): Record<string, unknown> | null {
   const dd = typeof b.device_details === 'object' && b.device_details !== null && !Array.isArray(b.device_details)
     ? (b.device_details as Record<string, unknown>) : {};
   out.device_details = Object.fromEntries(
-    Object.entries(dd).slice(0, 10).map(([k, v]) => {
-      const d = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
-      return [k.slice(0, 40), { asset_id: str(d.asset_id, 120), has_damage: d.has_damage === true }];
-    }),
-  );
+  Object.entries(dd).slice(0, 10).map(([k, v]) => {
+    const d =
+      typeof v === 'object' && v !== null && !Array.isArray(v)
+        ? (v as Record<string, unknown>)
+        : {};
+
+    const damageCategory = ['technical', 'accidental'].includes(
+      String(d.damage_category ?? ''),
+    )
+      ? String(d.damage_category)
+      : null;
+
+    const accidentalDamageType = [
+      'screen',
+      'keyboard',
+      'liquid',
+      'other',
+    ].includes(String(d.accidental_damage_type ?? ''))
+      ? String(d.accidental_damage_type)
+      : null;
+
+    const hasDamage = d.has_damage === true;
+
+    const damageAmount =
+      damageCategory === 'accidental'
+        ? accidentalDamageType === 'screen' ||
+          accidentalDamageType === 'keyboard'
+          ? 99
+          : accidentalDamageType === 'liquid' ||
+              accidentalDamageType === 'other'
+            ? 259
+            : 0
+        : 0;
+
+    return [
+      k.slice(0, 40),
+      {
+        asset_id: str(d.asset_id, 120),
+        has_damage: hasDamage,
+
+        damage_category:
+          hasDamage ? damageCategory : null,
+
+        accidental_damage_type:
+          hasDamage && damageCategory === 'accidental'
+            ? accidentalDamageType
+            : null,
+
+        damage_notes:
+          hasDamage ? str(d.damage_notes, 1000) : '',
+
+        damage_amount:
+          hasDamage ? damageAmount : 0,
+      },
+    ];
+  }),
+);
 
   const sigB64 = str(b.signature_base64, MAX_SIGNATURE);
   out.signature_base64 = /^[A-Za-z0-9+/=]*$/.test(sigB64) ? sigB64 : '';

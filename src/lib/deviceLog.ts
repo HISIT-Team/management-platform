@@ -19,6 +19,14 @@ export interface StudentDeviceLogEntry {
   ipad_charger: boolean;
   macbook_cable: boolean;
   ipad_cable: boolean;
+
+  /** Damage information recorded during Check-in. */
+has_damage?: boolean | null;
+damage_category?: 'technical' | 'accidental' | null;
+accidental_damage_type?: 'screen' | 'keyboard' | 'liquid' | 'other' | null;
+damage_notes?: string | null;
+damage_amount?: number | null;
+damage_paid?: boolean | null;
 }
 
 /* Shrinks the signature for storage: white background, 480px wide,
@@ -77,6 +85,13 @@ export interface StudentDeviceLogRow {
   ipad_charger: boolean | null;
   macbook_cable: boolean | null;
   ipad_cable: boolean | null;
+
+  has_damage: boolean | null;
+damage_category: 'technical' | 'accidental' | null;
+accidental_damage_type: 'screen' | 'keyboard' | 'liquid' | 'other' | null;
+damage_notes: string | null;
+damage_amount: number | null;
+damage_paid: boolean | null;
 }
 
 /** Chargers and cables kept in the history (migration 0021). */
@@ -90,7 +105,7 @@ export type AccessoryKey = (typeof ACCESSORIES)[number]['key'];
 
 /* Loads the whole history, newest first, WITHOUT the signature column.
    Supabase caps a single response at 1000 rows, so it pages. */
-const COLS = 'id, created_at, operation, student_email, school, macbook_id, ipad_id, signed_by, macbook_charger, ipad_charger, macbook_cable, ipad_cable';
+const COLS = 'id, created_at, operation, student_email, school, macbook_id, ipad_id, signed_by, macbook_charger, ipad_charger, macbook_cable, ipad_cable, has_damage, damage_category, accidental_damage_type, damage_notes, damage_amount, damage_paid';
 const COLS_OLD = 'id, created_at, operation, student_email, school, macbook_id, ipad_id, signed_by';
 
 export async function listStudentDeviceLog(): Promise<StudentDeviceLogRow[]> {
@@ -140,7 +155,20 @@ export const SIGNERS = ['Student', 'Parent', 'IT Support'];
 
 export type DeviceLogChanges = Pick<
   StudentDeviceLogRow,
-  'created_at' | 'operation' | 'student_email' | 'school' | 'macbook_id' | 'ipad_id' | 'signed_by' | AccessoryKey
+  | 'created_at'
+  | 'operation'
+  | 'student_email'
+  | 'school'
+  | 'macbook_id'
+  | 'ipad_id'
+  | 'signed_by'
+  | AccessoryKey
+  | 'has_damage'
+  | 'damage_category'
+  | 'accidental_damage_type'
+  | 'damage_notes'
+  | 'damage_amount'
+  | 'damage_paid'
 >;
 
 /* Edits one record (migration 0020). The signature can't be changed;
@@ -159,6 +187,12 @@ export async function updateStudentDeviceLog(id: string, c: DeviceLogChanges): P
     p_ipad_charger: c.ipad_charger,
     p_macbook_cable: c.macbook_cable,
     p_ipad_cable: c.ipad_cable,
+    p_has_damage: c.has_damage,
+    p_damage_category: c.damage_category,
+    p_accidental_damage_type: c.accidental_damage_type,
+    p_damage_notes: c.damage_notes,
+    p_damage_amount: c.damage_amount,
+    p_damage_paid: c.damage_paid,
   });
   if (error) {
     if (/device_log_update/.test(error.message) && /(not find|does not exist|schema cache)/i.test(error.message))
@@ -166,5 +200,24 @@ export async function updateStudentDeviceLog(id: string, c: DeviceLogChanges): P
     throw new Error(error.message);
   }
   const r = data as StudentDeviceLogRow & { signature?: unknown };
-  return { id: r.id, created_at: r.created_at, operation: r.operation, student_email: r.student_email, school: r.school, macbook_id: r.macbook_id, ipad_id: r.ipad_id, signed_by: r.signed_by, macbook_charger: r.macbook_charger, ipad_charger: r.ipad_charger, macbook_cable: r.macbook_cable, ipad_cable: r.ipad_cable };
+return {
+  id: r.id,
+  created_at: r.created_at,
+  operation: r.operation,
+  student_email: r.student_email,
+  school: r.school,
+  macbook_id: r.macbook_id,
+  ipad_id: r.ipad_id,
+  signed_by: r.signed_by,
+  macbook_charger: r.macbook_charger,
+  ipad_charger: r.ipad_charger,
+  macbook_cable: r.macbook_cable,
+  ipad_cable: r.ipad_cable,
+  has_damage: r.has_damage,
+  damage_category: r.damage_category,
+  accidental_damage_type: r.accidental_damage_type,
+  damage_notes: r.damage_notes,
+  damage_amount: r.damage_amount,
+  damage_paid: r.damage_paid,
+};
 }

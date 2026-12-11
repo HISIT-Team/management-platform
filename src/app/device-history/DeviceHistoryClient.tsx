@@ -116,6 +116,14 @@ interface EditForm {
   ipad: string;
   signedBy: string;
   acc: Record<AccessoryKey, boolean | null>;
+
+  // Damage information
+  hasDamage: boolean | null;
+  damageCategory: 'technical' | 'accidental' | null;
+  accidentalDamageType: 'screen' | 'keyboard' | 'liquid' | 'other' | null;
+  damageNotes: string;
+  damageAmount: number | null;
+  damagePaid: boolean | null;
 }
 
 const OP_TAG: Record<string, React.CSSProperties> = {
@@ -221,6 +229,12 @@ export default function DeviceHistoryClient() {
       ipad: r.ipad_id ?? '',
       signedBy: r.signed_by ?? '',
       acc: Object.fromEntries(ACCESSORIES.map((a) => [a.key, r[a.key] ?? null])) as Record<AccessoryKey, boolean | null>,
+      hasDamage: r.has_damage,
+      damageCategory: r.damage_category,
+      accidentalDamageType: r.accidental_damage_type,
+      damageNotes: r.damage_notes ?? '',
+      damageAmount: r.damage_amount,
+      damagePaid: r.damage_paid,
     });
   };
 
@@ -245,7 +259,13 @@ export default function DeviceHistoryClient() {
       edit.macbook.trim() !== (toEdit.macbook_id ?? '') ||
       edit.ipad.trim() !== (toEdit.ipad_id ?? '') ||
       edit.signedBy !== (toEdit.signed_by ?? '') ||
-      ACCESSORIES.some((a) => edit.acc[a.key] !== (toEdit[a.key] ?? null)));
+      ACCESSORIES.some((a) => edit.acc[a.key] !== (toEdit[a.key] ?? null)) ||
+      edit.hasDamage !== toEdit.has_damage ||
+      edit.damageCategory !== toEdit.damage_category ||
+      edit.accidentalDamageType !== toEdit.accidental_damage_type ||
+      edit.damageNotes.trim() !== (toEdit.damage_notes ?? '') ||
+      edit.damageAmount !== toEdit.damage_amount ||
+      edit.damagePaid !== toEdit.damage_paid);
 
   const handleEdit = async () => {
     if (!toEdit || !edit) return;
@@ -264,6 +284,12 @@ export default function DeviceHistoryClient() {
         ipad_id: edit.ipad.trim() || null,
         signed_by: edit.signedBy || null,
         ...edit.acc,
+        has_damage: edit.hasDamage,
+        damage_category: edit.damageCategory,
+        accidental_damage_type: edit.accidentalDamageType,
+        damage_notes: edit.damageNotes.trim() || null,
+        damage_amount: edit.damageAmount,
+        damage_paid: edit.damagePaid,
       };
       const updated = await updateStudentDeviceLog(toEdit.id, changes);
       setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)).sort((a, b) => b.created_at.localeCompare(a.created_at)));
@@ -518,6 +544,7 @@ export default function DeviceHistoryClient() {
                       <th>iPad ID</th>
                       <th>Scuola</th>
                       <th>Firmato da</th>
+                      <th>Danni</th>
                       <th />
                     </tr>
                   </thead>
@@ -567,6 +594,68 @@ export default function DeviceHistoryClient() {
                         </td>
                         <td>{schoolShort(r.school)}</td>
                         <td className="dh-muted">{r.signed_by ?? '—'}</td>
+                        <td>
+  {r.has_damage == null ? (
+    <span className="dh-none">—</span>
+  ) : r.has_damage === false ? (
+    <span className="dh-damage no">
+      ✓ Nessun danno
+    </span>
+  ) : (
+    <div className="dh-damage-info">
+
+      <span className="dh-damage yes">
+        ⚠ Danno presente
+      </span>
+
+      {r.damage_category && (
+        <span className="dh-damage-detail">
+          {r.damage_category === 'technical'
+            ? 'Problema tecnico'
+            : 'Danno accidentale'}
+        </span>
+      )}
+
+      {r.accidental_damage_type && (
+        <span className="dh-damage-detail">
+          {{
+            screen: 'Schermo',
+            keyboard: 'Tastiera',
+            liquid: 'Liquidi',
+            other: 'Altro',
+          }[r.accidental_damage_type]}
+        </span>
+      )}
+
+      {r.damage_amount != null && (
+        <span className="dh-damage-detail">
+          {Number(r.damage_amount).toLocaleString('it-IT', {
+            style: 'currency',
+            currency: 'EUR',
+          })}
+        </span>
+      )}
+
+      {r.damage_paid != null && (
+        <span className={
+          'dh-payment ' + (r.damage_paid ? 'paid' : 'unpaid')
+        }>
+          {r.damage_paid ? 'Pagato' : 'Non pagato'}
+        </span>
+      )}
+
+      {r.damage_notes && (
+        <span
+          className="dh-damage-detail dh-damage-notes"
+          title={r.damage_notes}
+        >
+          {r.damage_notes}
+        </span>
+      )}
+
+    </div>
+  )}
+</td>
                         <td className="col-actions">
                           <button
                             className="icon-btn"
@@ -697,6 +786,147 @@ export default function DeviceHistoryClient() {
                     {editTried && editErrors.signedBy ? <small className="dh-err">{editErrors.signedBy}</small> : null}
                   </div>
                 </div>
+                {/* ── Damage information ── */}
+<div className="field">
+  <label>Danni al dispositivo</label>
+
+  <select
+    value={
+      edit.hasDamage === null
+        ? ''
+        : edit.hasDamage
+          ? 'yes'
+          : 'no'
+    }
+    onChange={(e) =>
+      setEdit({
+        ...edit,
+        hasDamage: e.target.value === '' ? null : e.target.value === 'yes',
+        damageCategory: null,
+        accidentalDamageType: null,
+        damageNotes: '',
+        damageAmount: null,
+        damagePaid: null,
+      })
+    }
+  >
+    <option value="">Non specificato</option>
+    <option value="no">Nessun danno</option>
+    <option value="yes">Danno presente</option>
+  </select>
+</div>
+
+{edit.hasDamage === true && (
+  <>
+    <div className="field">
+      <label>Categoria del danno</label>
+
+      <select
+        value={edit.damageCategory ?? ''}
+        onChange={(e) =>
+          setEdit({
+            ...edit,
+            damageCategory:
+              (e.target.value || null) as EditForm['damageCategory'],
+            accidentalDamageType: null,
+          })
+        }
+      >
+        <option value="">Seleziona categoria</option>
+        <option value="technical">Problema tecnico</option>
+        <option value="accidental">Danno accidentale</option>
+      </select>
+    </div>
+
+    {edit.damageCategory === 'accidental' && (
+      <div className="field">
+        <label>Tipo di danno accidentale</label>
+
+        <select
+          value={edit.accidentalDamageType ?? ''}
+          onChange={(e) =>
+            setEdit({
+              ...edit,
+              accidentalDamageType:
+                (e.target.value || null) as EditForm['accidentalDamageType'],
+            })
+          }
+        >
+          <option value="">Seleziona tipo</option>
+          <option value="screen">Schermo</option>
+          <option value="keyboard">Tastiera</option>
+          <option value="liquid">Liquidi</option>
+          <option value="other">Altro</option>
+        </select>
+      </div>
+    )}
+
+    <div className="field">
+      <label>Note sul danno</label>
+
+      <textarea
+        value={edit.damageNotes}
+        onChange={(e) =>
+          setEdit({
+            ...edit,
+            damageNotes: e.target.value,
+          })
+        }
+        rows={3}
+        placeholder="Descrizione del problema..."
+      />
+    </div>
+
+    <div className="dh-row2">
+      <div className="field">
+        <label>Importo del danno (€)</label>
+
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={edit.damageAmount ?? ''}
+          onChange={(e) =>
+            setEdit({
+              ...edit,
+              damageAmount:
+                e.target.value === ''
+                  ? null
+                  : Number(e.target.value),
+            })
+          }
+        />
+      </div>
+
+      <div className="field">
+        <label>Pagamento</label>
+
+        <select
+          value={
+            edit.damagePaid === null
+              ? ''
+              : edit.damagePaid
+                ? 'yes'
+                : 'no'
+          }
+          onChange={(e) =>
+            setEdit({
+              ...edit,
+              damagePaid:
+                e.target.value === ''
+                  ? null
+                  : e.target.value === 'yes',
+            })
+          }
+        >
+          <option value="">Non specificato</option>
+          <option value="no">Non pagato</option>
+          <option value="yes">Pagato</option>
+        </select>
+      </div>
+    </div>
+  </>
+)}
                 <p className="dh-note">La firma salvata non si può modificare. Ogni modifica resta nel Registro attività.</p>
               </div>
               <div className="b-modal-foot">
@@ -886,6 +1116,66 @@ export default function DeviceHistoryClient() {
         .dh-page .dh-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .dh-page .dh-exp-count { font-size: 13px; font-weight: 600; color: #3B6D11; background: #EAF3DE; border-radius: 11px; padding: .6rem .85rem; margin-top: .4rem; }
         .dh-page .dh-exp-count.none { color: var(--b-warn); background: #FFF3E4; }
+        /* ── Damage information in history ── */
+
+.dh-page .dh-damage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dh-page .dh-damage.no {
+  background: #E6F2EC;
+  color: #1F5A48;
+}
+
+.dh-page .dh-damage.yes {
+  background: #F9EFF0;
+  color: #8B1A2B;
+}
+
+.dh-page .dh-damage-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 150px;
+  max-width: 230px;
+}
+
+.dh-page .dh-damage-detail {
+  font-size: 12px;
+  color: var(--b-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dh-page .dh-damage-notes {
+  max-width: 100%;
+}
+
+.dh-page .dh-payment {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dh-page .dh-payment.paid {
+  background: #E6F2EC;
+  color: #1F5A48;
+}
+
+.dh-page .dh-payment.unpaid {
+  background: #FFF3E4;
+  color: #9A5700;
+}
         @media (max-width: 520px) { .dh-page .dh-row2 { grid-template-columns: 1fr; } }
         @media (max-width: 860px) { .dh-page .dh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       `}</style>
