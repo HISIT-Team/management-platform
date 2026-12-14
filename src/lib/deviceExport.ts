@@ -67,10 +67,71 @@ export async function exportDeviceHistory(rows: StudentDeviceLogRow[], o: Export
       { column: 'Caricatore iPad', type: String, width: 12, value: (r) => yesNo(r.ipad_charger) },
       { column: 'Cavo iPad', type: String, width: 10, value: (r) => yesNo(r.ipad_cable) },
     );
-  schema.push(
-    { column: 'Scuola', type: String, width: 12, value: (r) => schoolShort(r.school) },
-    { column: 'Firmato da', type: String, width: 13, value: (r) => r.signed_by ?? '' },
-  );
+    schema.push(
+  { column: 'Scuola', type: String, width: 12, value: (r) => schoolShort(r.school) },
+  { column: 'Firmato da', type: String, width: 13, value: (r) => r.signed_by ?? '' },
+
+  // ── Informazioni sui danni ──
+
+  {
+    column: 'Danni presenti',
+    type: String,
+    width: 17,
+    value: (r) => yesNo(r.has_damage),
+  },
+
+  {
+    column: 'Categoria danno',
+    type: String,
+    width: 22,
+    value: (r) =>
+      r.damage_category === 'technical'
+        ? 'Tecnico'
+        : r.damage_category === 'accidental'
+        ? 'Accidentale'
+        : '',
+  },
+
+  {
+    column: 'Tipologia danno',
+    type: String,
+    width: 22,
+    value: (r) => {
+      const labels: Record<string, string> = {
+        screen: 'Schermo',
+        keyboard: 'Tastiera / Trackpad',
+        liquid: 'Liquidi',
+        other: 'Altro',
+      };
+
+      return r.accidental_damage_type
+        ? labels[r.accidental_damage_type] ?? ''
+        : '';
+    },
+  },
+
+  {
+    column: 'Note danno',
+    type: String,
+    width: 45,
+    value: (r) => r.damage_notes ?? '',
+  },
+
+  {
+    column: 'Franchigia richiesta (€)',
+    type: Number,
+    width: 23,
+    format: '#,##0.00',
+    value: (r) => r.damage_amount,
+  },
+
+  {
+    column: 'Danno pagato',
+    type: String,
+    width: 17,
+    value: (r) => yesNo(r.damage_paid),
+  },
+);
 
   const parts = [
     'storico-assegnazioni',
