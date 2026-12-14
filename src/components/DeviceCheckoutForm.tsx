@@ -551,21 +551,77 @@ export default function DeviceCheckoutForm({
       const formType = config.formTypeByOp[op];
 
       const logTask = async () => {
-        if (config.kind !== 'student') return;
-        await logStudentDevice({
-          operation: op,
-          student_email: email.trim(),
-          school: org,
-          macbook_id: assetId('MacBook') || null,
-          ipad_id: assetId('iPad') || null,
-          signed_by: signer,
-          signature: await compactSignature(base.signature),
-          macbook_charger: selected.includes('MacBook Charger'),
-          ipad_charger: selected.includes('iPad Charger'),
-          macbook_cable: selected.includes('MacBook Cable'),
-          ipad_cable: selected.includes('iPad Cable'),
-        });
-      };
+  if (config.kind !== 'student') return;
+
+  // Recupera le informazioni del MacBook selezionato
+  const macbookState = selected.includes('MacBook')
+    ? getState('MacBook')
+    : null;
+
+  // La gestione dettagliata dei danni riguarda
+  // il Check-in degli studenti
+  const isDamageCheckin =
+    config.kind === 'student' &&
+    op === 'Check-in';
+
+  // Presenza di danni
+  const hasDamage =
+    isDamageCheckin && macbookState
+      ? macbookState.hasDamage
+      : null;
+
+  // Registrazione nello storico assegnazioni
+  await logStudentDevice({
+    operation: op,
+    student_email: email.trim(),
+    school: org,
+
+    macbook_id: assetId('MacBook') || null,
+    ipad_id: assetId('iPad') || null,
+
+    signed_by: signer,
+    signature: await compactSignature(base.signature),
+
+    // Accessori
+    macbook_charger: selected.includes('MacBook Charger'),
+    ipad_charger: selected.includes('iPad Charger'),
+    macbook_cable: selected.includes('MacBook Cable'),
+    ipad_cable: selected.includes('iPad Cable'),
+
+    // Presenza di danni
+    has_damage: hasDamage,
+
+    // Categoria: tecnico / accidentale
+    damage_category: hasDamage
+      ? macbookState?.damageCategory ?? null
+      : null,
+
+    // Tipologia del danno accidentale
+    accidental_damage_type:
+      hasDamage && macbookState?.damageCategory === 'accidental'
+        ? macbookState.accidentalDamageType ?? null
+        : null,
+
+    // Note sul danno
+    damage_notes: hasDamage
+      ? macbookState?.damageNotes?.trim() || null
+      : null,
+
+    // Importo della franchigia
+    damage_amount: hasDamage
+      ? calculateDamageAmount(
+          macbookState?.damageCategory,
+          macbookState?.accidentalDamageType
+        )
+      : hasDamage === false
+        ? 0
+        : null,
+
+    // Il pagamento verrà aggiornato successivamente
+    // dallo Storico Assegnazioni
+    damage_paid: null,
+  });
+};
 
       const paTask = async () => {
         const sigJpeg = (await compactSignature(base.signature, 640, 0.8, 'image/jpeg')) ?? '';
