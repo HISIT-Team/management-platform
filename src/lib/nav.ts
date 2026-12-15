@@ -1,10 +1,10 @@
 import { BUDGET_ENABLED } from './features';
 
 export type NavIcon =
-  | 'dashboard' | 'it' | 'box' | 'briefcase' | 'history' | 'registry'
-  | 'wallet' | 'tasks' | 'people' | 'userPlus' | 'userMinus' | 'house'
-  | 'file' | 'usersCog' | 'clock' | 'shield' | 'sliders' | 'cart'
-  | 'plug' | 'draft' | 'user' | 'external';
+ | 'dashboard' | 'it' | 'box' | 'briefcase' | 'history' | 'registry'
+ | 'wallet' | 'tasks' | 'people' | 'userPlus' | 'userMinus' | 'house'
+ | 'file' | 'usersCog' | 'clock' | 'shield' | 'sliders' | 'cart'
+ | 'plug' | 'draft' | 'user' | 'external' | 'book';
 
 export interface NavItem {
   label: string;
@@ -25,6 +25,12 @@ export const NAV: NavGroup[] = [
   {
     title: 'Sezioni',
     items: [
+      {
+        label: 'Knowledge Base',
+        href: '/knowledge-base',
+        icon: 'book',
+        roles: ['owner', 'superadmin', 'admin', 'it'],
+      },
       {
         label: 'IT', href: '/it', icon: 'it', roles: ['it', 'admin'], perm: 'it', company: 'venezia', match: ['/qr'],
         children: [

@@ -59,6 +59,13 @@ const P: Record<IconName, React.ReactNode> = {
       <path d="M8 13h8M8 17h5" />
     </>
   ),
+  book: (
+  <>
+    <path d="M12 7v14" />
+    <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4v14a4 4 0 0 0-4-4H5a2 2 0 0 0-2 1z" />
+    <path d="M21 18V5a2 2 0 0 0-2-2h-3a4 4 0 0 0-4 4v14a4 4 0 0 1 4-4h3a2 2 0 0 1 2 1z" />
+  </>
+),
   wallet: (
     <>
       <rect x="2" y="5" width="20" height="14" rx="2" />

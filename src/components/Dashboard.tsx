@@ -29,6 +29,7 @@ const eur0 = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 
 const SECTION_META: Record<string, { desc: string; color: string; soft: string }> = {
   '/it': { desc: 'Consegne, restituzioni, storico e inventario', color: '#8B1A2B', soft: '#F9EFF0' },
+  '/knowledge-base': {desc: 'Guide, procedure e documentazione', color: '#8B1A2B', soft: '#F9EFF0'},
   '/hr': { desc: 'Onboarding e offboarding del personale', color: '#6A3E8A', soft: '#F1EAF7' },
   '/user-management': { desc: 'Utenti, ruoli e dati dei profili', color: '#3C5A8A', soft: '#E8EEF7' },
   '/audit-log': { desc: 'Chi ha cambiato cosa e quando', color: '#46636B', soft: '#E7EFF1' },
