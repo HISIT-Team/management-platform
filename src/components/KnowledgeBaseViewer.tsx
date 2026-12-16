@@ -40,7 +40,7 @@ function prepareMarkdownImages(markdown: string): string {
         return match;
       }
 
-      return `${reference}`;
+      return `![${alt}](${reference})`;
     }
   );
 }
