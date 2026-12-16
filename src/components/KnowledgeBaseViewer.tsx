@@ -270,36 +270,36 @@ setPdfUrl(url);
   box-sizing: border-box;
 }
 
-        .kb-viewer-header {
-  background: #F3F1F0;
-  border: 1px solid #E8E3E2;
+.kb-viewer-header {
+  background: #390D18;
+  border: 1px solid #390D18;
   border-radius: 18px;
   padding: 28px 34px;
-  color: #241B1E;
+  color: #FFFFFF;
   margin-bottom: 24px;
 }
 
 
-        .kb-viewer-label {
+.kb-viewer-label {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.8px;
-  color: #8B1A2B;
+  color: #F0C8CF;
 }
 
 
-        .kb-viewer-header h1 {
+.kb-viewer-header h1 {
   font-size: clamp(26px, 3vw, 34px);
   font-weight: 750;
-  color: #8B1A2B;
+  color: #FFFFFF;
   margin: 10px 0;
   line-height: 1.2;
 }
 
-        .kb-viewer-header p {
+.kb-viewer-header p {
   font-size: 14px;
   line-height: 1.6;
-  color: #655B5E;
+  color: #F1E5E8;
   max-width: 750px;
   margin: 8px 0;
 }
@@ -311,10 +311,10 @@ setPdfUrl(url);
           margin-top: 22px;
         }
 
-        .kb-viewer-meta span {
-  background: #FFFFFF;
-  border: 1px solid #E8DDE0;
-  color: #8B1A2B;
+.kb-viewer-meta span {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
   padding: 6px 11px;
   border-radius: 8px;
   font-size: 11px;

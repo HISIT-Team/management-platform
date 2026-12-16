@@ -399,11 +399,11 @@ async function handleDelete(guide: KnowledgeGuide) {
 }
 
 .kb-hero {
-  background: #F3F1F0;
-  border: 1px solid #E8E3E2;
+  background: #390D18;
+  border: 1px solid #390D18;
   border-radius: 18px;
   padding: 30px 36px;
-  color: #241B1E;
+  color: #FFFFFF;
   margin-bottom: 32px;
 }
 
@@ -411,7 +411,7 @@ async function handleDelete(guide: KnowledgeGuide) {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.8px;
-  color: #8B1A2B;
+  color: #F0C8CF;
   opacity: 1;
   margin-bottom: 12px;
 }
@@ -419,9 +419,14 @@ async function handleDelete(guide: KnowledgeGuide) {
 .kb-hero h1 {
   font-size: clamp(28px, 3vw, 38px);
   font-weight: 750;
-  color: #8B1A2B;
+  color: #FFFFFF;
   margin: 0 0 10px;
   letter-spacing: -1px;
+}
+
+.kb-hero h1 em {
+  font-style: normal;
+  color: #F0C8CF;
 }
 
 .kb-hero h1 em {
@@ -432,7 +437,7 @@ async function handleDelete(guide: KnowledgeGuide) {
 .kb-hero p {
   font-size: 14px;
   line-height: 1.6;
-  color: #655B5E;
+  color: #F1E5E8;
   opacity: 1;
   max-width: 560px;
   margin-bottom: 22px;
