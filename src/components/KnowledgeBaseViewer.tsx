@@ -18,6 +18,33 @@ type Props = {
   guideId: string;
 };
 
+const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp)$/i;
+
+function normalizeImageReference(reference: string): string {
+  return reference
+    .replace(/^\.\//, '')
+    .replace(/^(img|images)\//i, '');
+}
+
+function prepareMarkdownImages(markdown: string): string {
+  return markdown.replace(
+    /(!?)\[([^\]]*)\]\(([^)\s]+)\)/g,
+    (match, marker: string, alt: string, reference: string) => {
+      const filename = normalizeImageReference(reference);
+
+      if (!IMAGE_EXTENSIONS.test(filename)) {
+        return match;
+      }
+
+      if (/^(https?:|data:|blob:)/i.test(reference)) {
+        return match;
+      }
+
+      return `${reference}`;
+    }
+  );
+}
+
 function Viewer({ guideId }: Props) {
   const [guide, setGuide] = useState<KnowledgeGuide | null>(null);
   const [content, setContent] = useState('');
@@ -54,7 +81,8 @@ function Viewer({ guideId }: Props) {
         if (!active) return;
 
         if (data.file_type === 'md') {
-  const text = await file.text();
+const originalText = await file.text();
+const text = prepareMarkdownImages(originalText);
 
   if (!active) return;
 
@@ -80,9 +108,7 @@ function Viewer({ guideId }: Props) {
       continue;
     }
 
-    const filename = reference
-      .replace(/^\.\//, '')
-      .replace(/^images\//, '');
+const filename = normalizeImageReference(reference);
 
     const imagePath = `${basePath}/images/${filename}`;
 
