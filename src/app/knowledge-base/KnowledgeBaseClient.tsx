@@ -21,14 +21,6 @@ type Category = {
   icon: 'shield' | 'it' | 'box' | 'file' | 'wallet' | 'house';
 };
 
-type Guide = {
-  id: string;
-  title: string;
-  description: string;
-  category: string;
-  language: 'IT' | 'EN';
-};
-
 const CATEGORIES: Category[] = [
   {
     id: 'accounts',
@@ -82,7 +74,6 @@ const CATEGORIES: Category[] = [
 
 // Catalogo iniziale dimostrativo.
 // Le guide reali saranno importate da SharePoint.
-const GUIDES: Guide[] = [];
 
 function Inner() {
   const [query, setQuery] = useState('');
@@ -225,41 +216,43 @@ useEffect(() => {
 
           <section className="kb-section">
             <div className="kb-section-heading">
-              <div>
-                <span className="kb-eyebrow">DOCUMENTAZIONE</span>
-                <h2>Tutte le guide</h2>
-              </div>
+  <div>
+    <span className="kb-eyebrow">DOCUMENTAZIONE</span>
+    <h2>Tutte le guide</h2>
+  </div>
 
-              <button
-                type="button"
-                className="kb-import-trigger"
-                onClick={() => setShowImport((current) => !current)}
-                >
-                {showImport ? 'Chiudi importazione' : '+ Importa guida'}
-            </button>
+  <div className="kb-toolbar">
+    <div className="kb-filters">
+      <select
+        value={language}
+        onChange={(event) =>
+          setLanguage(event.target.value)
+        }
+        aria-label="Filtra per lingua"
+      >
+        <option value="all">Tutte le lingue</option>
+        <option value="IT">Italiano</option>
+        <option value="EN">English</option>
+      </select>
 
-              <div className="kb-filters">
-                <select
-                  value={language}
-                  onChange={(event) =>
-                    setLanguage(event.target.value)
-                  }
-                  aria-label="Filtra per lingua"
-                >
-                  <option value="all">Tutte le lingue</option>
-                  <option value="IT">Italiano</option>
-                  <option value="EN">English</option>
-                </select>
+      {category !== 'all' && (
+        <button
+          type="button"
+          onClick={() => setCategory('all')}
+        >
+          Rimuovi filtro
+        </button>
+      )}
+    </div>
 
-                {category !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setCategory('all')}
-                  >
-                    Rimuovi filtro
-                  </button>
-                )}
-              </div>
+    <button
+      type="button"
+      className="kb-import-trigger"
+      onClick={() => setShowImport((current) => !current)}
+    >
+      {showImport ? 'Chiudi importazione' : '+ Importa guida'}
+    </button>
+  </div>
             </div>
 
             {showImport && (
@@ -323,7 +316,7 @@ useEffect(() => {
                 </h3>
 
                 <p>
-                  {GUIDES.length === 0
+                  {guides.length === 0
                     ? 'Le guide saranno disponibili dopo l’importazione dei contenuti.'
                     : 'Prova a modificare la ricerca o i filtri.'}
                 </p>
@@ -335,23 +328,35 @@ useEffect(() => {
       </main>
 
       <style>{`
-        .kb-page {
-          min-height: 100%;
-          padding: 30px 0 70px;
-          background: #FAF8F8;
-        }
+       .kb-page {
+  min-height: 100%;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px 28px 60px;
+  background: #FAF8F8;
+}
+
+.kb-page > .shell {
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+  box-sizing: border-box;
+}
 
         .kb-hero {
-          background: linear-gradient(
-            135deg,
-            #8B1A2B 0%,
-            #651322 100%
-          );
-          border-radius: 24px;
-          padding: 48px;
-          color: white;
-          margin-bottom: 42px;
-        }
+  background: linear-gradient(
+    125deg,
+    #8B1A2B 0%,
+    #651322 100%
+  );
+  border-radius: 18px;
+  padding: 32px 36px;
+  color: white;
+  margin-bottom: 32px;
+}
 
         .kb-hero-label {
           font-size: 11px;
@@ -362,24 +367,24 @@ useEffect(() => {
         }
 
         .kb-hero h1 {
-          font-size: clamp(32px, 5vw, 48px);
-          font-weight: 750;
-          margin: 0 0 12px;
-          letter-spacing: -1.5px;
-        }
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 750;
+  margin: 0 0 8px;
+  letter-spacing: -1px;
+}
 
         .kb-hero h1 em {
           font-style: normal;
           color: #F0C8CF;
         }
 
-        .kb-hero p {
-          font-size: 15px;
-          line-height: 1.7;
-          opacity: .9;
-          max-width: 560px;
-          margin-bottom: 28px;
-        }
+.kb-hero p {
+  font-size: 14px;
+  line-height: 1.6;
+  opacity: .9;
+  max-width: 560px;
+  margin-bottom: 20px;
+}
 
         .kb-search {
           display: flex;
@@ -444,19 +449,19 @@ useEffect(() => {
         }
 
         .kb-category {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          text-align: left;
-          gap: 10px;
-          padding: 22px;
-          min-height: 165px;
-          background: white;
-          border: 1px solid #EFE5E7;
-          border-radius: 17px;
-          cursor: pointer;
-          transition: all .2s ease;
-        }
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 18px;
+  min-height: 130px;
+  background: white;
+  border: 1px solid #EFE5E7;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all .2s ease;
+}
 
         .kb-category:hover,
         .kb-category.selected {
@@ -466,15 +471,15 @@ useEffect(() => {
         }
 
         .kb-category-icon {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 44px;
-          height: 44px;
-          border-radius: 12px;
-          background: #F9EFF0;
-          color: #8B1A2B;
-        }
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #F9EFF0;
+  color: #8B1A2B;
+}
 
         .kb-category strong {
           font-size: 14px;
@@ -580,6 +585,14 @@ useEffect(() => {
           color: #8B1A2B;
         }
 
+        .kb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
         .kb-empty {
           display: flex;
           flex-direction: column;
@@ -610,25 +623,34 @@ useEffect(() => {
         }
 
         @media (max-width: 600px) {
-          .kb-page {
-            padding-top: 15px;
-          }
+  .kb-page {
+    padding: 16px 14px 40px;
+  }
 
-          .kb-hero {
-            padding: 30px 22px;
-            border-radius: 18px;
-          }
+  .kb-hero {
+    padding: 26px 22px;
+    border-radius: 16px;
+  }
 
-          .kb-categories,
-          .kb-guides {
-            grid-template-columns: 1fr;
-          }
+  .kb-categories,
+  .kb-guides {
+    grid-template-columns: 1fr;
+  }
 
-          .kb-section-heading {
-            align-items: flex-start;
-            flex-direction: column;
-          }
-        }
+  .kb-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .kb-toolbar {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .kb-search {
+    width: 100%;
+  }
+}
       `}</style>
     </>
   );
