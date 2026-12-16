@@ -11,6 +11,7 @@ import KnowledgeBaseImport from '@/components/KnowledgeBaseImport';
 import { useEffect } from 'react';
 import {
   getKnowledgeGuides,
+  deleteKnowledgeGuide,
   type KnowledgeGuide,
 } from '@/lib/knowledgeBase';
 
@@ -82,6 +83,8 @@ function Inner() {
 
 const [guides, setGuides] = useState<KnowledgeGuide[]>([]);
 const [showImport, setShowImport] = useState(false);
+const [deletingId, setDeletingId] = useState<string | null>(null);
+const [deleteError, setDeleteError] = useState<string | null>(null);
 const [loading, setLoading] = useState(true);
 const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -116,6 +119,36 @@ useEffect(() => {
     active = false;
   };
 }, []);
+
+async function handleDelete(guide: KnowledgeGuide) {
+  if (deletingId) return;
+
+  const confirmed = window.confirm(
+    `Vuoi eliminare definitivamente la guida "${guide.title}"?\n\n` +
+    'Il documento e tutte le immagini associate verranno eliminati.'
+  );
+
+  if (!confirmed) return;
+
+  setDeletingId(guide.id);
+  setDeleteError(null);
+
+  try {
+    await deleteKnowledgeGuide(guide);
+
+    setGuides((current) =>
+      current.filter((item) => item.id !== guide.id)
+    );
+  } catch (error) {
+    setDeleteError(
+      error instanceof Error
+        ? error.message
+        : 'Errore durante l’eliminazione della guida.'
+    );
+  } finally {
+    setDeletingId(null);
+  }
+}
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -271,6 +304,12 @@ useEffect(() => {
                 />
                 )}
 
+                {deleteError && (
+  <div className="kb-delete-error" role="alert">
+    {deleteError}
+  </div>
+)}
+
             {loading ? (
                 <div className="kb-empty">
                     <p>Caricamento delle guide...</p>
@@ -283,25 +322,38 @@ useEffect(() => {
             ) : filtered.length > 0 ? (
               <div className="kb-guides">
                 {filtered.map((guide) => (
-                  <Link
-                    href={`/knowledge-base/view?id=${encodeURIComponent(guide.id)}`}
-                    className="kb-guide"
-                    key={guide.id}
-                  >
-                    <div className="kb-guide-icon">
-                      <Icon name="file" size={22} />
-                    </div>
+  <div className="kb-guide" key={guide.id}>
+    <Link
+      href={`/knowledge-base/view?id=${encodeURIComponent(guide.id)}`}
+      className="kb-guide-link"
+    >
+      <div className="kb-guide-icon">
+        <Icon name="file" size={22} />
+      </div>
 
-                    <div>
-                      <strong>{guide.title}</strong>
-                      <p>{guide.description}</p>
-                    </div>
+      <div className="kb-guide-info">
+        <strong>{guide.title}</strong>
+        <p>{guide.description}</p>
+      </div>
 
-                    <span className="kb-language">
-                      {guide.language}
-                    </span>
-                  </Link>
-                ))}
+      <span className="kb-language">
+        {guide.language}
+      </span>
+    </Link>
+
+    <button
+      type="button"
+      className="kb-guide-delete"
+      disabled={deletingId !== null}
+      onClick={() => void handleDelete(guide)}
+      aria-label={`Elimina ${guide.title}`}
+      title="Elimina guida"
+    >
+      {deletingId === guide.id ? 'Eliminazione...' : 'Elimina'}
+    </button>
+  </div>
+))}
+
               </div>
             ) : (
               <div className="kb-empty">
@@ -538,17 +590,79 @@ useEffect(() => {
         }
 
         .kb-guide {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-          padding: 20px;
-          border: 1px solid #EFE5E7;
-          border-radius: 15px;
-          background: white;
-          text-decoration: none;
-          color: inherit;
-          transition: all .2s ease;
-        }
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #EFE5E7;
+  border-radius: 15px;
+  background: white;
+  transition: all .2s ease;
+  min-width: 0;
+}
+
+.kb-guide-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.kb-guide-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.kb-guide-info strong,
+.kb-guide-info p {
+  overflow-wrap: anywhere;
+}
+
+.kb-guide-delete {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: 1px solid #E8DDE0;
+  border-radius: 9px;
+  background: #FFF5F5;
+  color: #A11D32;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kb-guide-delete:hover:not(:disabled) {
+  background: #FBE4E7;
+  border-color: #A11D32;
+}
+
+.kb-guide-delete:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.kb-delete-error {
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border: 1px solid #F0B7C0;
+  border-radius: 12px;
+  background: #FFF2F4;
+  color: #A11D32;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .kb-guide {
+    flex-wrap: wrap;
+  }
+
+  .kb-guide-delete {
+    margin-left: auto;
+  }
+}
+
 
         .kb-guide:hover {
           border-color: #8B1A2B;

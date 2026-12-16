@@ -160,38 +160,80 @@ if (documentFile.name.toLowerCase().endsWith('.pdf') && images.length > 0) {
           </select>
         </label>
 
-        <label>
-  Documento e immagini *
+<div className="kb-upload-field">
+  <label htmlFor="kb-files">
+    Documento e immagini *
+  </label>
+
   <input
+    id="kb-files"
     type="file"
     accept=".md,.pdf,.png,.jpg,.jpeg,.webp"
     multiple
-    required
     onChange={(event) => {
-      setFiles(Array.from(event.target.files ?? []));
+      const selected = Array.from(event.target.files ?? []);
+
+      setFiles((current) => {
+        const updated = [...current];
+
+        for (const file of selected) {
+          const exists = updated.some(
+            (existing) =>
+              existing.name.toLowerCase() === file.name.toLowerCase()
+          );
+
+          if (!exists) {
+            updated.push(file);
+          }
+        }
+
+        return updated;
+      });
+
       setError(null);
+
+      // Permette di selezionare nuovamente lo stesso file.
+      event.target.value = '';
     }}
   />
 
   <small>
-    Seleziona un documento Markdown o PDF e,
-    se presenti, tutte le immagini associate.
+    Seleziona il documento Markdown o PDF e aggiungi
+    eventuali immagini. Puoi effettuare più selezioni.
   </small>
 
   {files.length > 0 && (
     <div className="kb-selected-files">
       <strong>
-        {files.length} file selezionati
+        File selezionati ({files.length})
       </strong>
 
-      {files.map((selectedFile, index) => (
-        <span key={`${selectedFile.name}-${index}`}>
-          {selectedFile.name}
-        </span>
+      {files.map((selectedFile) => (
+        <div
+          className="kb-selected-file"
+          key={selectedFile.name}
+        >
+          <span>{selectedFile.name}</span>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              setFiles((current) =>
+                current.filter(
+                  (file) => file.name !== selectedFile.name
+                )
+              );
+            }}
+            aria-label={`Rimuovi ${selectedFile.name}`}
+          >
+            ×
+          </button>
+        </div>
       ))}
     </div>
   )}
-</label>
+</div>
 
         <label className="kb-import-full">
           Descrizione
@@ -298,6 +340,62 @@ if (documentFile.name.toLowerCase().endsWith('.pdf') && images.length > 0) {
           font-size: 13px;
           margin-top: 18px;
         }
+
+        .kb-upload-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kb-upload-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #55484D;
+}
+
+.kb-upload-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #E8DDE0;
+  border-radius: 10px;
+  background: white;
+  color: #241B1E;
+}
+
+.kb-upload-field small {
+  font-size: 12px;
+  color: #82777B;
+  line-height: 1.5;
+}
+
+.kb-selected-file {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid #E8DDE0;
+}
+
+.kb-selected-file:last-child {
+  border-bottom: none;
+}
+
+.kb-selected-file span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kb-selected-file button {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: #8B1A2B;
+  font-size: 20px;
+  cursor: pointer;
+}
 
         .kb-selected-files {
   display: flex;

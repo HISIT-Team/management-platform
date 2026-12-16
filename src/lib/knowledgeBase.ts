@@ -227,3 +227,59 @@ export async function importKnowledgeGuide(
     throw error;
   }
 }
+
+export async function deleteKnowledgeGuide(
+  guide: KnowledgeGuide
+): Promise<void> {
+  const supabase = getSupabase();
+
+  const basePath = guide.file_path.substring(
+    0,
+    guide.file_path.lastIndexOf('/')
+  );
+
+  // Recupera tutte le immagini associate.
+  const { data: images, error: listError } =
+    await supabase.storage
+      .from(BUCKET)
+      .list(`${basePath}/images`, {
+        limit: 1000,
+      });
+
+  if (listError) {
+    throw new Error(
+      `Errore recupero immagini: ${listError.message}`
+    );
+  }
+
+  const paths = [
+    guide.file_path,
+    ...(images ?? [])
+      .filter((image) => image.name && image.id)
+      .map((image) => `${basePath}/images/${image.name}`),
+  ];
+
+  // Elimina i file dallo Storage.
+  const { error: storageError } =
+    await supabase.storage
+      .from(BUCKET)
+      .remove(paths);
+
+  if (storageError) {
+    throw new Error(
+      `Errore eliminazione file: ${storageError.message}`
+    );
+  }
+
+  // Elimina il record dal database.
+  const { error: databaseError } = await supabase
+    .from('knowledge_base_guides')
+    .delete()
+    .eq('id', guide.id);
+
+  if (databaseError) {
+    throw new Error(
+      `File eliminati, ma errore database: ${databaseError.message}`
+    );
+  }
+}
