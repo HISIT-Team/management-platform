@@ -255,42 +255,54 @@ setPdfUrl(url);
 
       <style>{`
         .kb-viewer-page {
-          min-height: 100%;
-          padding: 30px 0 70px;
-          background: #FAF8F8;
-        }
+  min-height: 100%;
+  padding: 24px 28px 70px;
+  background: #FAF8F8;
+  box-sizing: border-box;
+}
+
+.kb-viewer-page > .shell {
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+  box-sizing: border-box;
+}
 
         .kb-viewer-header {
-          background: linear-gradient(
-            135deg,
-            #8B1A2B 0%,
-            #651322 100%
-          );
-          border-radius: 24px;
-          padding: 42px;
-          color: white;
-          margin-bottom: 28px;
-        }
+  background: #F3F1F0;
+  border: 1px solid #E8E3E2;
+  border-radius: 18px;
+  padding: 28px 34px;
+  color: #241B1E;
+  margin-bottom: 24px;
+}
+
 
         .kb-viewer-label {
-          font-size: 11px;
-          font-weight: 800;
-          letter-spacing: 2px;
-          opacity: .75;
-        }
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  color: #8B1A2B;
+}
+
 
         .kb-viewer-header h1 {
-          font-size: clamp(28px, 4vw, 42px);
-          margin: 14px 0;
-          line-height: 1.2;
-        }
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 750;
+  color: #8B1A2B;
+  margin: 10px 0;
+  line-height: 1.2;
+}
 
         .kb-viewer-header p {
-          font-size: 15px;
-          line-height: 1.7;
-          opacity: .9;
-          max-width: 750px;
-        }
+  font-size: 14px;
+  line-height: 1.6;
+  color: #655B5E;
+  max-width: 750px;
+  margin: 8px 0;
+}
 
         .kb-viewer-meta {
           display: flex;
@@ -300,20 +312,23 @@ setPdfUrl(url);
         }
 
         .kb-viewer-meta span {
-          background: rgba(255,255,255,.15);
-          padding: 7px 12px;
-          border-radius: 8px;
-          font-size: 12px;
-          font-weight: 700;
-        }
+  background: #FFFFFF;
+  border: 1px solid #E8DDE0;
+  color: #8B1A2B;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
 
         .kb-viewer-content {
-          background: white;
-          border: 1px solid #EFE5E7;
-          border-radius: 18px;
-          padding: 35px;
-          margin-bottom: 25px;
-        }
+  background: white;
+  border: 1px solid #EFE5E7;
+  border-radius: 18px;
+  padding: 32px 38px;
+  margin-bottom: 25px;
+  box-sizing: border-box;
+}
 
         .kb-markdown {
           color: #30272A;

@@ -398,57 +398,59 @@ async function handleDelete(guide: KnowledgeGuide) {
   box-sizing: border-box;
 }
 
-        .kb-hero {
-  background: linear-gradient(
-    125deg,
-    #8B1A2B 0%,
-    #651322 100%
-  );
+.kb-hero {
+  background: #F3F1F0;
+  border: 1px solid #E8E3E2;
   border-radius: 18px;
-  padding: 32px 36px;
-  color: white;
+  padding: 30px 36px;
+  color: #241B1E;
   margin-bottom: 32px;
 }
 
-        .kb-hero-label {
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 2px;
-          opacity: .75;
-          margin-bottom: 12px;
-        }
+.kb-hero-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  color: #8B1A2B;
+  opacity: 1;
+  margin-bottom: 12px;
+}
 
-        .kb-hero h1 {
+.kb-hero h1 {
   font-size: clamp(28px, 3vw, 38px);
   font-weight: 750;
-  margin: 0 0 8px;
+  color: #8B1A2B;
+  margin: 0 0 10px;
   letter-spacing: -1px;
 }
 
-        .kb-hero h1 em {
-          font-style: normal;
-          color: #F0C8CF;
-        }
+.kb-hero h1 em {
+  font-style: normal;
+  color: #8B1A2B;
+}
 
 .kb-hero p {
   font-size: 14px;
   line-height: 1.6;
-  opacity: .9;
+  color: #655B5E;
+  opacity: 1;
   max-width: 560px;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
-        .kb-search {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          max-width: 650px;
-          background: white;
-          color: #8B1A2B;
-          padding: 6px 16px;
-          border-radius: 13px;
-          box-shadow: 0 10px 30px rgba(0,0,0,.12);
-        }
+.kb-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 650px;
+  background: #FFFFFF;
+  color: #8B1A2B;
+  padding: 6px 16px;
+  border: 1px solid #E8DDE0;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.04);
+}
+
 
         .kb-search input {
           flex: 1;
