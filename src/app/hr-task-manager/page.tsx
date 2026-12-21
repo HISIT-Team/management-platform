@@ -5,7 +5,22 @@ import AuthGuard from '@/components/AuthGuard';
 import Topbar from '@/components/Topbar';
 import { getSupabase } from '@/lib/supabase';
 
-type Task = { id: string; workflow: string; employee_name: string; status: string; due_date: string | null };
+type OnboardingInfo = {
+  job_role: string | null;
+  start_date: string | null;
+  company: string | null;
+  location: string | null;
+};
+
+type Task = {
+  id: string;
+  workflow: string;
+  employee_name: string;
+  status: string;
+  due_date: string | null;
+  onboarding_id: string | null;
+  hr_onboardings: OnboardingInfo | null;
+};
 type Subtask = { id: string; task_id: string; title: string; status: string };
 
 const statuses = [
@@ -77,10 +92,27 @@ function Inner() {
   const load = async () => {
     setLoading(true);
     const [taskResult, subtaskResult] = await Promise.all([
-      getSupabase().from('hr_tasks').select('*').eq('workflow', workflow).order('created_at', { ascending: false }),
+      getSupabase()
+  .from('hr_tasks')
+  .select(`
+    *,
+    hr_onboardings (
+      job_role,
+      start_date,
+      company,
+      location
+    )
+  `)
+  .eq('workflow', workflow)
+  .order('created_at', { ascending: false }),
       getSupabase().from('hr_subtasks').select('*'),
     ]);
-    setTasks((taskResult.data ?? []) as Task[]);
+    if (taskResult.error) {
+  console.error('Errore caricamento task HR:', taskResult.error);
+  setTasks([]);
+} else {
+  setTasks((taskResult.data ?? []) as Task[]);
+}
     setSubtasks((subtaskResult.data ?? []) as Subtask[]);
     setLoading(false);
   };
@@ -144,7 +176,36 @@ function Inner() {
                     </div>
                     <StatusSelect value={task.status} onChange={(status) => void updateStatus('hr_tasks', task.id, status)} />
                   </div>
-                  <ProgressBar completed={completed} total={taskSubtasks.length} />
+                  {workflow === 'onboarding' && task.hr_onboardings && (
+  <div className="hr-task-overview">
+    <div className="hr-task-overview-item">
+      <span>DATA DI INIZIO</span>
+      <strong>
+        {task.hr_onboardings.start_date
+          ? new Intl.DateTimeFormat('it-IT').format(
+              new Date(`${task.hr_onboardings.start_date}T12:00:00`)
+            )
+          : 'Non specificata'}
+      </strong>
+    </div>
+
+    <div className="hr-task-overview-item">
+      <span>MANSIONE</span>
+      <strong>{task.hr_onboardings.job_role || 'Non specificata'}</strong>
+    </div>
+
+    <div className="hr-task-overview-item">
+      <span>SEDE</span>
+      <strong>{task.hr_onboardings.location || 'Non specificata'}</strong>
+    </div>
+
+    <div className="hr-task-overview-item">
+      <span>AZIENDA</span>
+      <strong>{task.hr_onboardings.company || 'Non specificata'}</strong>
+    </div>
+  </div>
+)}
+
                   <div className="hr-subtask-list">
                     {taskSubtasks.map((subtask) => (
                       <div className="hr-subtask" key={subtask.id}>
@@ -158,6 +219,46 @@ function Inner() {
             })}
           </section>
         )}
+        <style>{`
+  .hr-task-overview {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 18px;
+    margin-top: 18px;
+    background: #F8F5F5;
+    border: 1px solid #EFE5E7;
+    border-radius: 14px;
+  }
+
+  .hr-task-overview-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .hr-task-overview-item span {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #8B1A2B;
+  }
+
+  .hr-task-overview-item strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: #30272A;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 600px) {
+    .hr-task-overview {
+      grid-template-columns: 1fr;
+    }
+  }
+`}</style>
       </main>
     </>
   );
