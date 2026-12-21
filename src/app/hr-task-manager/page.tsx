@@ -124,11 +124,52 @@ function Inner() {
     await load();
   };
 
-  const visibleTasks = useMemo(() => tasks.filter((task) => {
-    const matchesName = task.employee_name.toLowerCase().includes(query.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || task.status === statusFilter;
-    return matchesName && matchesStatus;
-  }), [tasks, query, statusFilter]);
+ const visibleTasks = useMemo(() => {
+  return tasks
+    .filter((task) => {
+      const matchesName = task.employee_name
+        .toLowerCase()
+        .includes(query.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === 'all' || task.status === statusFilter;
+
+      return matchesName && matchesStatus;
+    })
+    .sort((a, b) => {
+      // Le task completate vanno sempre in fondo.
+      const aCompleted = a.status === 'completed';
+      const bCompleted = b.status === 'completed';
+
+      if (aCompleted !== bCompleted) {
+        return aCompleted ? 1 : -1;
+      }
+
+      // La data di inizio è recuperata dall'onboarding originale.
+      // Per le vecchie task senza collegamento usiamo due_date,
+      // che il trigger originale valorizzava con start_date.
+      const aDate =
+        a.hr_onboardings?.start_date ?? a.due_date;
+
+      const bDate =
+        b.hr_onboardings?.start_date ?? b.due_date;
+
+      if (!aDate && !bDate) {
+        return a.employee_name.localeCompare(b.employee_name, 'it');
+      }
+
+      if (!aDate) return 1;
+      if (!bDate) return -1;
+
+      const dateComparison = aDate.localeCompare(bDate);
+
+      if (dateComparison !== 0) {
+        return dateComparison;
+      }
+
+      return a.employee_name.localeCompare(b.employee_name, 'it');
+    });
+}, [tasks, query, statusFilter]);
 
   const title = workflow === 'onboarding' ? 'Onboarding' : 'Offboarding';
 
