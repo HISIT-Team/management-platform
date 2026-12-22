@@ -9,7 +9,14 @@ import Link from 'next/link';
 import AuthGuard from '@/components/AuthGuard';
 import QrScanner from '@/components/QrScanner';
 import { useToast } from '@/components/useToast';
-import { ACCESSORIES, type AccessoryCode, type PersonType, submitLostAccessories } from '@/lib/lostAccessories';
+import {
+  ACCESSORIES,
+  calculateAccessoryCharges,
+  type AccessoryCode,
+  type PersonType,
+  submitLostAccessories,
+} from '@/lib/lostAccessories';
+
 import { DEV_ICONS, DETAIL_ICONS } from '@/lib/deviceIcons';
 
 import SignaturePad, {
@@ -28,6 +35,7 @@ const ACC_ICON: Record<AccessoryCode, React.ReactNode> = {
   ipad_charger: DEV_ICONS.charger,
   mac_magsafe_cable: DEV_ICONS.cable,
   ipad_usbc_cable: DEV_ICONS.cable,
+  ipad_usbc_cable_2m: DEV_ICONS.cable,
 };
 
 const Req = () => (
@@ -71,6 +79,14 @@ export default function LostAccessoryFormClient() {
   const [done, setDone] = useState<{ logged: boolean } | null>(null);
 
   const student = type === 'student';
+
+  const charges = calculateAccessoryCharges(items);
+
+const formatPrice = (value: number) =>
+  new Intl.NumberFormat('it-IT', {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(value);
 
   function validate(): [string, string][] {
     const e: [string, string][] = [];
@@ -461,10 +477,36 @@ async function handleSubmit() {
                       >
                         {ACC_ICON[a.code]}
                         <span className="dev-name">{a.label}</span>
+
+                        <span className="la-accessory-price">
+                          {formatPrice(a.price)}
+                        </span>
                       </div>
                     ))}
                   </div>
                   <Err msg={errors.items} />
+                  {items.length > 0 && (
+  <div className="la-price-summary">
+    <div className="la-price-summary-title">
+      Riepilogo accessori smarriti
+    </div>
+
+    {charges.items.map((charge, index) => (
+      <div
+        className="la-price-row"
+        key={`${charge.label}-${index}`}
+      >
+        <span>{charge.label}</span>
+        <strong>{formatPrice(charge.price)}</strong>
+      </div>
+    ))}
+
+    <div className="la-price-total">
+      <span>Totale da fatturare</span>
+      <strong>{formatPrice(charges.total)}</strong>
+    </div>
+  </div>
+)}
                   <div className="field" style={{ marginTop: '.9rem', marginBottom: 0 }}>
                     <label>
                       Note <span style={{ fontWeight: 400 }}>(facoltativo)</span>
@@ -690,6 +732,73 @@ async function handleSubmit() {
         )}
         {toastNode}
       </div>
+      <style>{`
+  .la-accessory-price {
+    display: block;
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #8B1A2B;
+  }
+
+  .la-price-summary {
+    margin-top: 22px;
+    padding: 22px;
+    border: 1px solid #E8DDE0;
+    border-radius: 15px;
+    background: #FAF8F8;
+  }
+
+  .la-price-summary-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #8B1A2B;
+    margin-bottom: 16px;
+  }
+
+  .la-price-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid #EFE5E7;
+    font-size: 13px;
+    color: #55484D;
+  }
+
+  .la-price-row strong {
+    white-space: nowrap;
+    color: #241B1E;
+  }
+
+  .la-price-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 2px solid #8B1A2B;
+    font-size: 15px;
+    font-weight: 800;
+    color: #8B1A2B;
+  }
+
+  .la-price-total strong {
+    font-size: 22px;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    .la-price-summary {
+      padding: 16px;
+    }
+
+    .la-price-total strong {
+      font-size: 19px;
+    }
+  }
+`}</style>
     </AuthGuard>
   );
 }

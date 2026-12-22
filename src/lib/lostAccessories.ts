@@ -10,15 +10,129 @@ import { getSupabase } from './supabase';
 import { submitForm } from './auth';
 
 export type PersonType = 'student' | 'employee';
-export type AccessoryCode = 'mac_charger' | 'ipad_charger' | 'mac_magsafe_cable' | 'ipad_usbc_cable';
+export type AccessoryCode =
+  | 'mac_charger'
+  | 'ipad_charger'
+  | 'mac_magsafe_cable'
+  | 'ipad_usbc_cable'
+  | 'ipad_usbc_cable_2m';
 
-export const ACCESSORIES: { code: AccessoryCode; label: string; en: string }[] = [
-  { code: 'mac_charger', label: 'Alimentatore Mac', en: 'Mac power adapter' },
-  { code: 'ipad_charger', label: 'Alimentatore iPad', en: 'iPad power adapter' },
-  { code: 'mac_magsafe_cable', label: 'Cavo MagSafe per Mac', en: 'MagSafe cable for Mac' },
-  { code: 'ipad_usbc_cable', label: 'Cavo Type-C per iPad', en: 'USB Type-C cable for iPad' },
+export const ACCESSORIES: {
+  code: AccessoryCode;
+  label: string;
+  en: string;
+  price: number;
+}[] = [
+  {
+    code: 'mac_charger',
+    label: 'Air Charger',
+    en: 'MacBook Air power adapter',
+    price: 45,
+  },
+  {
+    code: 'ipad_charger',
+    label: 'Neo/iPad Charger',
+    en: 'Neo/iPad power adapter',
+    price: 25,
+  },
+  {
+    code: 'mac_magsafe_cable',
+    label: 'MagSafe Cable',
+    en: 'MagSafe cable',
+    price: 55,
+  },
+  {
+    code: 'ipad_usbc_cable',
+    label: 'USB-C Cable 1 m',
+    en: 'USB-C cable 1 m',
+    price: 19,
+  },
+  {
+    code: 'ipad_usbc_cable_2m',
+    label: 'USB-C Cable 2 m',
+    en: 'USB-C cable 2 m',
+    price: 35,
+  },
 ];
+
 export const accessoryLabel = (c: string) => ACCESSORIES.find((a) => a.code === c)?.label ?? c;
+
+export type AccessoryCharge = {
+  label: string;
+  price: number;
+};
+
+export function calculateAccessoryCharges(
+  selected: AccessoryCode[]
+): {
+  items: AccessoryCharge[];
+  total: number;
+} {
+  const remaining = new Set(selected);
+  const items: AccessoryCharge[] = [];
+
+  function take(
+    codes: AccessoryCode[],
+    label: string,
+    price: number
+  ) {
+    if (!codes.every((code) => remaining.has(code))) {
+      return false;
+    }
+
+    codes.forEach((code) => remaining.delete(code));
+
+    items.push({ label, price });
+
+    return true;
+  }
+
+  // Kit Air Charger + MagSafe
+  take(
+    ['mac_charger', 'mac_magsafe_cable'],
+    'Air Charger + MagSafe',
+    100
+  );
+
+  // Kit Air Charger + USB-C 2 m
+  take(
+    ['mac_charger', 'ipad_usbc_cable_2m'],
+    'Air Charger + USB-C 2 m',
+    80
+  );
+
+  // Kit Neo/iPad Charger + USB-C 2 m
+  take(
+    ['ipad_charger', 'ipad_usbc_cable_2m'],
+    'Neo/iPad Charger + USB-C 2 m',
+    60
+  );
+
+  // Kit Neo/iPad Charger + USB-C 1 m
+  take(
+    ['ipad_charger', 'ipad_usbc_cable'],
+    'Neo/iPad Charger + USB-C 1 m',
+    44
+  );
+
+  // Accessori rimasti senza kit
+  for (const accessory of ACCESSORIES) {
+    if (remaining.has(accessory.code)) {
+      items.push({
+        label: accessory.label,
+        price: accessory.price,
+      });
+    }
+  }
+
+  return {
+    items,
+    total: items.reduce(
+      (sum, item) => sum + item.price,
+      0
+    ),
+  };
+}
 
 export interface LostAccessoryRow {
   id: string;
@@ -71,6 +185,7 @@ export async function listLostAccessories(): Promise<LostAccessoryRow[]> {
     Returns `logged: false` when the flow got it but the history didn't. */
 export async function submitLostAccessories(r: LostAccessoryReport): Promise<{ logged: boolean; error?: string }> {
   const items = ACCESSORIES.filter((a) => r.accessories.includes(a.code));
+  const charges = calculateAccessoryCharges(r.accessories);
   await submitForm('lost_accessories', {
     timestamp: new Date().toISOString(),
     type: r.personType,
@@ -85,6 +200,9 @@ export async function submitLostAccessories(r: LostAccessoryReport): Promise<{ l
     accessories_labels: items.map((a) => a.label),
     accessories_text: items.map((a) => a.label).join(', '),
     accessories_count: items.length,
+    accessories_charges: charges.items,
+accessories_total: charges.total,
+currency: 'EUR',
     notes: r.notes.trim(),
     replacement_assigned:
     r.replacementAssigned,
