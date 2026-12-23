@@ -9,6 +9,7 @@ import { getSupabase } from '@/lib/supabase';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import DocumentsEditor from './DocumentsEditor';
+import DocumentsVersionHistory from './DocumentsVersionHistory';
 
 type Language = 'it' | 'en';
 
@@ -287,17 +288,23 @@ function Inner() {
            )}
 
           {selectedKey && (
-            <RoleOnly roles={['owner', 'superadmin']}>
-              <DocumentsEditor
-                key={`${selectedKey}-${language}`}
-                documentKey={selectedKey}
-                language={language}
-                onPublished={() => {
-                  window.location.reload();
-                }}
-              />
-            </RoleOnly>
-          )}
+  <RoleOnly roles={['owner', 'superadmin']}>
+    <DocumentsEditor
+      key={`${selectedKey}-${language}`}
+      documentKey={selectedKey}
+      language={language}
+      onPublished={() => {
+        window.location.reload();
+      }}
+    />
+
+    <DocumentsVersionHistory
+      key={`history-${selectedKey}-${language}`}
+      documentKey={selectedKey}
+      language={language}
+    />
+  </RoleOnly>
+)}
 
         </div>
       </main>
