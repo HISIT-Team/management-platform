@@ -32,6 +32,12 @@ export const NAV: NavGroup[] = [
         roles: ['owner', 'superadmin', 'admin', 'it'],
       },
       {
+        label: 'Documents',
+        href: '/documents',
+        icon: 'file',
+        roles: ALL,
+      },
+      {
         label: 'IT', href: '/it', icon: 'it', roles: ['it', 'admin'], perm: 'it', company: 'venezia', match: ['/qr'],
         children: [
           { label: 'Dispositivi studenti', href: '/student-checkinout-hub', icon: 'box', roles: ['it', 'admin'], perm: 'it.checkin_student', match: ['/modulo-student'] },
