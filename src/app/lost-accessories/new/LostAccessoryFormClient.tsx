@@ -93,6 +93,14 @@ const formatPrice = (value: number) =>
     if (!type) e.push(['type', 'Scegli studente o dipendente.']);
     if (!firstName.trim()) e.push(['firstName', 'Inserisci il nome.']);
     if (!lastName.trim()) e.push(['lastName', 'Inserisci il cognome.']);
+    if (!org) {
+  e.push([
+    'school',
+    student
+      ? 'Seleziona la scuola dello studente.'
+      : 'Seleziona la società del dipendente.',
+  ]);
+}
     if (!email.trim()) e.push(['email', 'Inserisci l’email.']);
     else if (!EMAIL_RE.test(email.trim())) e.push(['email', 'Email non valida.']);
     if (student) {
@@ -416,19 +424,33 @@ async function handleSubmit() {
                     <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={student ? 'studente@h-farmschool.com' : 'nome.cognome@h-farmschool.com'} />
                     <Err msg={errors.email} />
                   </div>
-                  <div className="field">
-                    <label>
-                      {student ? 'Scuola' : 'Società'} <span style={{ fontWeight: 400 }}>(facoltativo)</span>
-                    </label>
-                    <select value={org} onChange={(e) => setOrg(e.target.value)}>
-                      <option value="">—</option>
-                      {ORGS.map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <div
+  className={'field' + bad('school')}
+  data-req="school"
+>
+  <label>
+    {student ? 'Scuola' : 'Società'} <Req />
+  </label>
+
+  <select
+    value={org}
+    onChange={(e) => setOrg(e.target.value)}
+    required
+    aria-required="true"
+  >
+    <option value="" disabled>
+      {student ? 'Seleziona la scuola…' : 'Seleziona la società…'}
+    </option>
+
+    {ORGS.map((o) => (
+      <option key={o} value={o}>
+        {o}
+      </option>
+    ))}
+  </select>
+
+  <Err msg={errors.school} />
+</div>
                 </div>
 
                 {student ? (
