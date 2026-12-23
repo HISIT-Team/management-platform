@@ -34,6 +34,7 @@ export default function DocumentsEditor({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [unpublishing, setUnpublishing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -178,18 +179,30 @@ export default function DocumentsEditor({
 
       if (publishError) throw publishError;
 
-      setDocument({
-        ...document,
-        title: document.draft_title ?? document.title,
-        content: document.draft_content ?? document.content,
-        status: 'published',
-        version:
-          document.status === 'published'
-            ? document.version + 1
-            : 1,
-        draft_title: null,
-        draft_content: null,
-      });
+const hasDraft =
+  document.draft_title !== null &&
+  document.draft_content !== null;
+
+const wasPreviouslyPublished =
+  document.status === 'published' ||
+  document.title.trim() !== '';
+
+setDocument({
+  ...document,
+  title: hasDraft
+    ? document.draft_title!
+    : document.title,
+  content: hasDraft
+    ? document.draft_content!
+    : document.content,
+  status: 'published',
+  version:
+    hasDraft && wasPreviouslyPublished
+      ? document.version + 1
+      : document.version,
+  draft_title: null,
+  draft_content: null,
+});
 
       setMessage('Documento pubblicato correttamente.');
 
@@ -204,6 +217,50 @@ export default function DocumentsEditor({
       setPublishing(false);
     }
   }
+
+      async function unpublish() {
+  if (!document || document.status !== 'published') {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    'Vuoi rimuovere la pubblicazione di questo documento?\n\n' +
+    'Il documento non sarà più visibile agli utenti, ' +
+    'ma il contenuto e lo storico saranno conservati.'
+  );
+
+  if (!confirmed) return;
+
+  setUnpublishing(true);
+  setError(null);
+  setMessage(null);
+
+  try {
+    const { error: unpublishError } = await getSupabase()
+      .rpc('unpublish_legal_document', {
+        p_document_id: document.id,
+      });
+
+    if (unpublishError) throw unpublishError;
+
+    setDocument({
+      ...document,
+      status: 'draft',
+    });
+
+    setMessage('Pubblicazione rimossa correttamente.');
+
+    onPublished?.();
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : 'Impossibile rimuovere la pubblicazione.'
+    );
+  } finally {
+    setUnpublishing(false);
+  }
+}
 
   if (loading) {
     return <div className="docs-editor-state">Caricamento editor...</div>;
@@ -261,30 +318,52 @@ export default function DocumentsEditor({
         </div>
       )}
 
-      <div className="docs-editor-actions">
-        <button
-          type="button"
-          className="docs-editor-save"
-          disabled={saving || publishing}
-          onClick={() => void saveDraft()}
-        >
-          {saving ? 'Salvataggio...' : 'Salva bozza'}
-        </button>
+<div className="docs-editor-actions">
+  <button
+    type="button"
+    className="docs-editor-save"
+    disabled={saving || publishing || unpublishing}
+    onClick={() => void saveDraft()}
+  >
+    {saving ? 'Salvataggio...' : 'Salva bozza'}
+  </button>
 
-        <button
-          type="button"
-          className="docs-editor-publish"
-          disabled={
-            !document ||
-            !document.draft_title ||
-            publishing ||
-            saving
-          }
-          onClick={() => void publish()}
-        >
-          {publishing ? 'Pubblicazione...' : 'Pubblica'}
-        </button>
-      </div>
+  <button
+    type="button"
+    className="docs-editor-publish"
+    disabled={
+      !document ||
+      publishing ||
+      saving ||
+      unpublishing ||
+      (
+        document.status === 'published' &&
+        !document.draft_title
+      ) ||
+      (
+        document.status === 'draft' &&
+        !document.draft_title &&
+        !document.title
+      )
+    }
+    onClick={() => void publish()}
+  >
+    {publishing ? 'Pubblicazione...' : 'Pubblica'}
+  </button>
+
+  {document?.status === 'published' && (
+    <button
+      type="button"
+      className="docs-editor-unpublish"
+      disabled={saving || publishing || unpublishing}
+      onClick={() => void unpublish()}
+    >
+      {unpublishing
+        ? 'Rimozione...'
+        : 'Rimuovi pubblicazione'}
+    </button>
+  )}
+</div>
 
       <style>{`
         .docs-editor {
@@ -383,6 +462,16 @@ export default function DocumentsEditor({
           background: #A12A38;
           color: white;
         }
+
+        .docs-editor-unpublish {
+  border: 1px solid #C83C4D;
+  background: #FFF2F4;
+  color: #A12A38;
+}
+
+.docs-editor-unpublish:hover:not(:disabled) {
+  background: #FBE4E7;
+}
 
         .docs-editor-actions button:disabled {
           opacity: .45;
