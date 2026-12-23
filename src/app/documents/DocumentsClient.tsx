@@ -6,6 +6,8 @@ import AuthGuard, { RoleOnly } from '@/components/AuthGuard';
 import Topbar from '@/components/Topbar';
 import Icon from '@/components/Icon';
 import { getSupabase } from '@/lib/supabase';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import DocumentsEditor from './DocumentsEditor';
 
 type Language = 'it' | 'en';
@@ -269,11 +271,13 @@ function Inner() {
                 </button>
               </div>
 
-              {selectedDocument ? (
+             {selectedDocument ? (
                 <div className="docs-content">
-                  {selectedDocument.content}
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {selectedDocument.content}
+                    </ReactMarkdown>
                 </div>
-              ) : (
+                ) : (
                 <div className="docs-empty">
                   Questo documento non è ancora disponibile
                   nella lingua selezionata.
@@ -494,13 +498,81 @@ function Inner() {
           cursor: pointer;
         }
 
-        .docs-content {
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-          color: #30272A;
-          font-size: 14px;
-          line-height: 1.8;
-        }
+.docs-content {
+  overflow-wrap: anywhere;
+  color: #30272A;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.docs-content h1,
+.docs-content h2,
+.docs-content h3 {
+  color: #A12A38;
+  line-height: 1.35;
+  margin: 24px 0 12px;
+}
+
+.docs-content h1 {
+  font-size: 27px;
+}
+
+.docs-content h2 {
+  font-size: 21px;
+}
+
+.docs-content h3 {
+  font-size: 17px;
+}
+
+.docs-content p {
+  margin: 0 0 16px;
+}
+
+.docs-content ul,
+.docs-content ol {
+  padding-left: 24px;
+  margin-bottom: 18px;
+}
+
+.docs-content li {
+  margin-bottom: 7px;
+}
+
+.docs-content a {
+  color: #A12A38;
+  text-decoration: underline;
+}
+
+.docs-content strong {
+  font-weight: 750;
+}
+
+.docs-content blockquote {
+  border-left: 3px solid #A12A38;
+  padding: 10px 18px;
+  margin: 20px 0;
+  background: #FAF5F6;
+  color: #55484D;
+}
+
+.docs-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0;
+}
+
+.docs-content th,
+.docs-content td {
+  border: 1px solid #E8DDE0;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.docs-content th {
+  background: #F9EFF0;
+  color: #A12A38;
+}
 
         .docs-empty {
           padding: 35px;
